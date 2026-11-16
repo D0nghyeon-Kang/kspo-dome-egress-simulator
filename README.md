@@ -16,6 +16,15 @@
 | `docs/` | 설계서, 검증 보고서, 그림 | PM · 데이터 · 디자인 |
 | `.github/workflows/` | 공연일 자동 수집(GitHub Actions) | 개발 |
 
+## 실시간 인구 수집기
+
+서울시 실시간 도시데이터의 올림픽공원 인구를 2분 간격으로 받아 `data/raw/population/`에 쌓습니다.
+
+- **자동 실행**: `.github/workflows/collect-population.yml`이 공연일(11/20~22, 11/27~29)에 맞춰 실행되고, `collector/schedule.json`의 시간대(공연 시작 30분 전 ~ 시작 후 270분) 동안 수집합니다. 20분마다 수집 파일을 저장소에 커밋합니다.
+- **시험 실행**: 저장소 Actions → "실시간 인구 수집" → Run workflow → 시험 수집 시간(분) 입력
+- **파일**: `라벨.csv`(분석용 표) + `라벨.jsonl`(원본 응답). 같은 `ppltn_time`이 여러 번 찍힐 수 있으니 분석할 때 중복을 제거하세요.
+- **시험 코드**: `python3 -m unittest collector/test_collect.py`
+
 ## 활용 데이터
 
 **한국체육산업개발(주) 개방 데이터**
