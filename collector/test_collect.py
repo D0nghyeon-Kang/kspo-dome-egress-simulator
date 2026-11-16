@@ -39,16 +39,16 @@ class WindowTest(unittest.TestCase):
         self.assertEqual(w["label"], "1120_로이킴")
 
     def test_early_trigger_is_accepted(self):
-        w = collect.pick_window(SCHEDULE, collect.parse_kst("2026-11-22T16:12"))
+        w = collect.pick_window(SCHEDULE, collect.parse_kst("2026-11-22T16:42"))
         self.assertEqual(w["label"], "1122_로이킴")
 
     def test_after_midnight_still_inside(self):
-        w = collect.pick_window(SCHEDULE, collect.parse_kst("2026-11-21T00:10"))
+        w = collect.pick_window(SCHEDULE, collect.parse_kst("2026-11-21T00:40"))
         self.assertEqual(w["label"], "1120_로이킴")
 
     def test_outside_window(self):
         self.assertIsNone(collect.pick_window(SCHEDULE, collect.parse_kst("2026-11-23T20:00")))
-        self.assertIsNone(collect.pick_window(SCHEDULE, collect.parse_kst("2026-11-21T22:30")))
+        self.assertIsNone(collect.pick_window(SCHEDULE, collect.parse_kst("2026-11-21T23:00")))
 
     def test_windows_fit_in_one_run(self):
         for w in SCHEDULE["windows"]:
