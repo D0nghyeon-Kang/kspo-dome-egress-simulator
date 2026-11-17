@@ -1,0 +1,56 @@
+/* 기능 확인용 기본 스타일. 디자이너 시안(Figma)이 오면 이 파일을 바꿉니다. */
+:root { --ok: #2e9d5b; --mid: #e0a100; --bad: #d64545; --line: #ddd; --ink: #222; --muted: #666; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: var(--ink); background: #fafafa; }
+header, main, footer { max-width: 960px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 22px; margin: 8px 0 4px; }
+.sub, .hint { color: var(--muted); font-size: 14px; }
+.badge { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #e8f5ec; color: var(--ok); }
+.badge.warn { background: #fff4d6; color: #8a6400; }
+nav { display: flex; gap: 4px; margin-top: 12px; border-bottom: 1px solid var(--line); }
+nav button { border: 0; background: none; padding: 10px 14px; cursor: pointer; font-size: 15px; border-bottom: 3px solid transparent; }
+nav button.active { border-bottom-color: var(--ink); font-weight: 600; }
+.tab { display: none; }
+.tab.active { display: block; }
+fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 12px 0; background: #fff; }
+legend { font-weight: 600; padding: 0 6px; }
+label { display: block; margin: 6px 0; }
+input[type=number] { width: 70px; }
+details { margin: 12px 0; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 14px; padding: 2px 10px; margin: 0; font-size: 14px; }
+.chip small { color: var(--muted); }
+button.primary { font-size: 16px; padding: 10px 24px; border-radius: 8px; border: 0; background: var(--ink); color: #fff; cursor: pointer; }
+.error { color: var(--bad); }
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 16px 0; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.card span { display: block; color: var(--muted); font-size: 13px; }
+.card b { font-size: 24px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+figure { margin: 0; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+figcaption { font-size: 13px; color: var(--muted); }
+svg { width: 100%; height: auto; }
+.arena { fill: #f1f1f1; stroke: #ccc; }
+.arena-label { text-anchor: middle; fill: #999; font-size: 14px; }
+.door circle { stroke: #fff; stroke-width: 2; }
+.door text { text-anchor: middle; font-size: 11px; fill: #fff; font-weight: 600; }
+.door text.small { font-size: 9px; font-weight: 400; }
+.door.ok circle { fill: var(--ok); }
+.door.mid circle { fill: var(--mid); }
+.door.bad circle { fill: var(--bad); }
+.door.closed circle { fill: #999; }
+.legend { font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 4px 0 10px; }
+.legend i.ok { background: var(--ok); } .legend i.mid { background: var(--mid); } .legend i.bad { background: var(--bad); }
+.curve { fill: none; stroke: var(--ink); stroke-width: 2; }
+.grid { stroke: #eee; }
+.axis { font-size: 11px; fill: var(--muted); }
+table { width: 100%; border-collapse: collapse; background: #fff; margin-bottom: 16px; }
+th, td { border-bottom: 1px solid var(--line); padding: 8px; text-align: left; font-size: 14px; }
+tr.bad td:first-child { border-left: 4px solid var(--bad); }
+tr.mid td:first-child { border-left: 4px solid var(--mid); }
+tr.ok td:first-child { border-left: 4px solid var(--ok); }
+#report { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px 24px; margin-top: 12px; }
+footer { color: var(--muted); font-size: 12px; }
+@media (max-width: 700px) { .cards { grid-template-columns: repeat(2, 1fr); } .two { grid-template-columns: 1fr; } }
+@media print { header nav, #print, footer, .tab:not(#tab-report) { display: none !important; } #tab-report { display: block; } body { background: #fff; } }

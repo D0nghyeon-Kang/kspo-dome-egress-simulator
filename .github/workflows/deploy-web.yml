@@ -1,0 +1,32 @@
+name: 웹 화면 배포 (GitHub Pages)
+
+# GitHub 무료 요금제에서는 공개 저장소에서만 Pages를 쓸 수 있습니다.
+# 저장소를 공개로 바꾼 뒤 Settings → Pages → Source를 "GitHub Actions"로 고르고,
+# Actions 탭에서 이 워크플로를 직접 실행(Run workflow)하세요.
+# (Actions 사용 시간을 아끼려고 push 때 자동 실행은 걸지 않았습니다.)
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: deployment
+        uses: actions/deploy-pages@v4

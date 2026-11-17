@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KSPO DOME 공연 퇴장 안전 시뮬레이터</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>KSPO DOME 공연 퇴장 안전 시뮬레이터</h1>
+    <p class="sub">공연이 끝난 뒤 관객이 어느 출구로 언제 빠져나가는지 계산합니다. <span id="data-badge" class="badge">임시 데이터</span></p>
+    <nav>
+      <button data-tab="input" class="active">① 공연 조건</button>
+      <button data-tab="result">② 병목 결과</button>
+      <button data-tab="compare">③ 시나리오 비교</button>
+      <button data-tab="report">④ 보고서</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ① 공연 조건 입력 -->
+    <section id="tab-input" class="tab active">
+      <form id="form">
+        <fieldset>
+          <legend>데이터</legend>
+          <label>공연장 데이터 <select id="dataset"></select></label>
+          <p class="hint" id="dataset-note"></p>
+        </fieldset>
+
+        <fieldset>
+          <legend>출발</legend>
+          <label>공연 종료 후 출발이 퍼지는 시간
+            <input type="number" id="pre0" min="0" step="1" value="0"> ~
+            <input type="number" id="pre1" min="0" step="1" value="10"> 분</label>
+          <label>플로어 출발 지연 <input type="number" id="floor-delay" min="0" step="1" value="0"> 분 <span class="hint">(시차 퇴장)</span></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>닫을 외부 문</legend>
+          <div id="doors" class="chips"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>판매한 구역 <span class="hint">(체크 해제 = 무대 뒤 등 판매하지 않은 구역, 0명)</span></legend>
+          <div id="zones" class="chips"></div>
+          <p class="hint">관객 수 합계: <b id="total-people">-</b>명</p>
+        </fieldset>
+
+        <details>
+          <summary>기준값 (설계서 4장)</summary>
+          <label>문·평지 통과 속도 <input type="number" id="flow-flat" step="0.1" min="0.1"> 명/초/m</label>
+          <label>계단 통과 속도 <input type="number" id="flow-stair" step="0.1" min="0.1"> 명/초/m</label>
+          <label>평지 보행 속도 <input type="number" id="speed-flat" step="0.1" min="0.1"> m/초</label>
+          <label>계단 보행 속도 <input type="number" id="speed-stair" step="0.1" min="0.1"> m/초</label>
+          <label>문 양옆 빼는 폭 <input type="number" id="boundary" step="0.05" min="0"> m</label>
+        </details>
+
+        <button type="submit" class="primary">계산하기</button>
+        <p id="error" class="error"></p>
+      </form>
+    </section>
+
+    <!-- ② 병목 결과 -->
+    <section id="tab-result" class="tab">
+      <div class="cards">
+        <div class="card"><span>전원 퇴장</span><b id="r-finish">-</b></div>
+        <div class="card"><span>90% 퇴장</span><b id="r-t90">-</b></div>
+        <div class="card"><span>관객 수</span><b id="r-total">-</b></div>
+        <div class="card"><span>가장 긴 대기</span><b id="r-maxwait">-</b></div>
+      </div>
+      <div class="two">
+        <figure>
+          <figcaption>외부 문별 혼잡 (도식 · 평면도 위치는 디자인 반영 예정)</figcaption>
+          <svg id="plan" viewBox="0 0 400 400" role="img" aria-label="외부 문별 혼잡 도식"></svg>
+          <p class="legend"><i class="ok"></i>대기 30초 미만 <i class="mid"></i>2분 미만 <i class="bad"></i>2분 이상</p>
+        </figure>
+        <figure>
+          <figcaption>밖으로 나간 누적 인원</figcaption>
+          <svg id="curve" viewBox="0 0 400 260" role="img" aria-label="누적 퇴장 인원 그래프"></svg>
+        </figure>
+      </div>
+      <h3>병목 상위 5곳</h3>
+      <table id="bottlenecks"><thead><tr><th>위치</th><th>최대 대기</th><th>최대 줄 인원</th></tr></thead><tbody></tbody></table>
+      <h3>외부 문별 나간 인원</h3>
+      <table id="doorcounts"><thead><tr><th>문</th><th>인원</th><th>비율</th></tr></thead><tbody></tbody></table>
+    </section>
+
+    <!-- ③ 시나리오 비교 -->
+    <section id="tab-compare" class="tab">
+      <p class="hint">params.json에 정의된 시나리오와 지금 입력한 조건을 같은 데이터로 계산해 나란히 보여 줍니다.</p>
+      <table id="compare"><thead><tr><th>시나리오</th><th>설명</th><th>전원 퇴장</th><th>90% 퇴장</th><th>가장 긴 대기</th><th>그곳</th></tr></thead><tbody></tbody></table>
+    </section>
+
+    <!-- ④ 보고서 -->
+    <section id="tab-report" class="tab">
+      <button id="print" type="button">인쇄 / PDF로 저장</button>
+      <article id="report"></article>
+    </section>
+  </main>
+
+  <footer>한국체육산업개발(주) 공공데이터 활용 경진대회 · 계산 모델 v1 · 실측 보정 전 결과는 참고용입니다.</footer>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
