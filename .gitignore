@@ -22,3 +22,6 @@ Thumbs.db
 # 큰 원본 파일 (공유 드라이브에 보관)
 data/raw/*.zip
 data/raw/*.glb
+
+# 계산 결과 (매번 다시 만들 수 있음)
+results/

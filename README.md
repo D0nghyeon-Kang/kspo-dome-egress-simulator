@@ -25,6 +25,22 @@
 - **파일**: `라벨.csv`(분석용 표) + `라벨.jsonl`(원본 응답). 같은 `ppltn_time`이 여러 번 찍힐 수 있으니 분석할 때 중복을 제거하세요.
 - **시험 코드**: `python3 -m unittest collector/test_collect.py`
 
+## 퇴장 계산 모델 (v1)
+
+설계서: 노션 "퇴장 계산 모델 설계서 v1". 공연장을 점과 선으로 나타내고 5초마다 선별 통과 가능 인원만큼 내보내며 대기열을 계산합니다.
+
+```bash
+python3 model/make_sample.py                     # 임시 입력 파일 만들기 (data/processed/sample/)
+python3 -m model.egress --scenario S0            # 기본 시나리오 계산 → results/S0/
+python3 -m model.egress --scenario S1            # 외부 문 E-1 폐쇄
+python3 -m model.egress --scenario S2            # 플로어 5분 뒤 출발
+python3 -m unittest model/test_egress.py -v      # 손계산 시험 T1~T4
+```
+
+- **입력** (`--data` 폴더): `seats.csv`(구역ID, 층, 좌석수, 플로어여부, 판매여부), `links.csv`(출발점, 도착점, 길이_m, 폭_m, 종류, 메모), `params.json`(기준값·시나리오). `exits.csv`는 참고용.
+- **결과**: `summary.json`(전원·90% 퇴장 시간, 병목 상위 5, 외부 문별 인원, 사용한 기준값), `timeline.csv`(1분마다 선별 통과·대기 인원)
+- 지금 `data/processed/sample/`의 숫자는 **모두 임시값**입니다. 실제 표가 오면 새 폴더(예: `data/processed/real/`)에 두고 `--data`로 바꿉니다.
+
 ## 활용 데이터
 
 **한국체육산업개발(주) 개방 데이터**

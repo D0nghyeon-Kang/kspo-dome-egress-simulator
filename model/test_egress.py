@@ -1,0 +1,79 @@
+"""손계산 시험 T1~T4 (설계서 8장). 실행: python3 -m unittest model/test_egress.py -v"""
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import egress  # noqa: E402
+from egress import Link, Network  # noqa: E402
+
+DATA = Path(__file__).resolve().parent.parent / "data" / "processed" / "sample"
+P = egress.load_params(None)
+SAME_TIME = {"동시_출발": True}
+DOOR_RATE = 1.3 * (2.35 - 0.3)  # 문 1개 초당 통과 인원 ≈ 2.665
+
+
+class HandCalcTest(unittest.TestCase):
+    def test_T1_one_door_100_people(self):
+        """문 1개(2.35m)에 100명 → 통과에 약 100 ÷ 2.665 ≈ 37.5초."""
+        net = Network({"Z": 100}, [Link("Z", "OUT", 1, 2.35, "문")])
+        res = egress.simulate(net, P, SAME_TIME)
+        expected = 100 / DOOR_RATE
+        # 5초 단위 계산 + 문 지나는 시간(1스텝) 만큼 차이 허용
+        self.assertAlmostEqual(res.finish_s, expected, delta=10)
+        self.assertAlmostEqual(res.door_counts["Z"], 100, places=6)
+
+    def test_T2_two_doors_halve_the_time(self):
+        """같은 문 2개를 나란히 → 통과 시간이 T1의 절반."""
+        one = egress.simulate(Network({"Z": 400}, [Link("Z", "OUT", 1, 2.35, "문")]), P, SAME_TIME)
+        two = egress.simulate(
+            Network({"Z": 400}, [Link("Z", "OUT", 1, 2.35 * 2 - 0.3, "문")]),  # 유효 폭 2배
+            P,
+            SAME_TIME,
+        )
+        self.assertAlmostEqual(two.finish_s / one.finish_s, 0.5, delta=0.06)
+
+    def test_T3_narrow_door_controls(self):
+        """넓은 복도 뒤 좁은 문 → 좁은 문의 통과 인원이 전체를 정함."""
+        net = Network(
+            {"Z": 500},
+            [Link("Z", "C", 10, 6.0, "평지"), Link("C", "OUT", 1, 2.35, "문")],
+        )
+        res = egress.simulate(net, P, SAME_TIME)
+        door_only = 500 / DOOR_RATE
+        self.assertAlmostEqual(res.finish_s, door_only, delta=25)
+        self.assertGreater(res.max_queue["C→OUT"], 300)  # 줄은 문 앞에 생김
+        # 동시 출발이라 첫 선에도 처음엔 500명이 서지만, 가장 오래 기다리는 곳은 문이어야 함
+        self.assertGreater(res.max_wait_s["C→OUT"], res.max_wait_s["Z→C"])
+
+    def test_T4_whole_venue_at_least_ten_minutes(self):
+        """14,300명, 외부 문 9곳, 동시 출발 → 문만 따져도 최소 약 596초(10분)."""
+        net = egress.load_network(DATA)
+        self.assertAlmostEqual(sum(net.zones.values()), 14300)
+        res = egress.simulate(net, P, SAME_TIME)
+        lower_bound = 14300 / (9 * DOOR_RATE)
+        self.assertGreaterEqual(res.finish_s, lower_bound - 5)
+        self.assertAlmostEqual(sum(res.door_counts.values()), 14300, delta=1e-3)
+
+
+class BehaviourTest(unittest.TestCase):
+    def test_closed_door_is_not_used(self):
+        params = egress.load_params(DATA / "params.json")
+        res = egress.simulate(egress.load_network(DATA), params, params["scenarios"]["S1"])
+        self.assertNotIn("E-1", res.door_counts)
+        self.assertAlmostEqual(sum(res.door_counts.values()), 14300, delta=1e-3)
+
+    def test_sold_out_zone_with_zero_people(self):
+        net = Network({"A": 100, "B": 0}, [Link("A", "OUT", 1, 2.35, "문"), Link("B", "OUT", 1, 2.35, "문")])
+        res = egress.simulate(net, P, SAME_TIME)
+        self.assertAlmostEqual(sum(res.door_counts.values()), 100)
+
+    def test_unreachable_zone_is_reported(self):
+        net = Network({"A": 10}, [Link("A", "E-1", 1, 2.35, "평지"), Link("E-1", "OUT", 1, 2.35, "문")])
+        with self.assertRaises(ValueError):
+            egress.simulate(net, P, {"닫는_문": ["E-1"]})
+
+
+if __name__ == "__main__":
+    unittest.main()
