@@ -84,7 +84,9 @@ function currentInputs() {
   const scenario = {
     설명: "지금 입력한 조건",
     닫는_문: [...document.querySelectorAll("input[name=door]:checked")].map((el) => el.value),
-    구역_출발_지연_분: Number($("floor-delay").value) ? { "Z-F": Number($("floor-delay").value) } : {},
+    구역_출발_지연_분: Number($("floor-delay").value)
+      ? Object.fromEntries(state.seatsRows.filter((r) => String(r["층"]) === "3").map((r) => [r["구역ID"], Number($("floor-delay").value)]))
+      : {},
     문_폭_m: Number($("door-width").value) || undefined,
   };
   return { net: { zones, links: state.net.links }, params, scenario };

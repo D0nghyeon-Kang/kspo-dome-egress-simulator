@@ -61,7 +61,8 @@ class BehaviourTest(unittest.TestCase):
     def test_closed_door_is_not_used(self):
         params = egress.load_params(DATA / "params.json")
         res = egress.simulate(egress.load_network(DATA), params, params["scenarios"]["S1"])
-        self.assertNotIn("E-5", res.door_counts)
+        for door in ("E-1", "E-2", "E-3"):
+            self.assertNotIn(door, res.door_counts)
         self.assertAlmostEqual(sum(res.door_counts.values()), 14300, delta=1e-3)
 
     def test_sold_out_zone_with_zero_people(self):

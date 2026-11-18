@@ -37,8 +37,8 @@ python3 -m model.egress --data data/processed/real --scenario S0   # 실제 좌�
 python3 -m model.egress --data data/processed/real --scenario W180 # 문 폭 1.8m 민감도
 python3 model/make_sample.py                     # 임시 입력 파일 만들기 (data/processed/sample/)
 python3 -m model.egress --scenario S0            # 기본 시나리오 계산 → results/S0/
-python3 -m model.egress --scenario S1            # 2-2문(북쪽 게이트) 전체 폐쇄
-python3 -m model.egress --scenario S2            # 플로어 5분 뒤 출발
+python3 -m model.egress --scenario S1            # 게이트 1곳 폐쇄 (2-1문, 서쪽)
+python3 -m model.egress --scenario S2            # 시차 퇴장 (3층 3분 뒤 출발)
 python3 -m unittest model/test_egress.py -v      # 손계산 시험 T1~T4
 ```
 
