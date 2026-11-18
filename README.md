@@ -27,12 +27,14 @@
 
 ## 퇴장 계산 모델 (v1)
 
-설계서: 노션 "퇴장 계산 모델 설계서 v1". 공연장을 점과 선으로 나타내고 5초마다 선별 통과 가능 인원만큼 내보내며 대기열을 계산합니다.
+설계서: 노션 "퇴장 계산 모델 설계서 v1". 공연장을 점과 선으로 나타내고 5초마다 선별 통과 가능 인원만큼 내보내며 대기열을 계산합니다. 거의 같은 길이(5m 이내)인 길이 여럿이면 통과 가능 인원에 비례해 나눠 갑니다.
+
+출구·복도 번호 기준: `docs/KSPO_DOME_2F_exit_numbers.png` (외부 문 E-1~E-9 = 방풍실 #1~#9, 게이트 2-1·2-2·2-3문에 3개씩 / 2층 복도 C-2-01~12, 북쪽부터 시계 방향)
 
 ```bash
 python3 model/make_sample.py                     # 임시 입력 파일 만들기 (data/processed/sample/)
 python3 -m model.egress --scenario S0            # 기본 시나리오 계산 → results/S0/
-python3 -m model.egress --scenario S1            # 외부 문 E-1 폐쇄
+python3 -m model.egress --scenario S1            # 2-2문(북쪽 게이트) 전체 폐쇄
 python3 -m model.egress --scenario S2            # 플로어 5분 뒤 출발
 python3 -m unittest model/test_egress.py -v      # 손계산 시험 T1~T4
 ```

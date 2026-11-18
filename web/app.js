@@ -30,6 +30,7 @@ async function loadDataset(id) {
   state.seatsRows = parseCSV(seats);
   state.net = { zones: readSeats(state.seatsRows), links: readLinks(parseCSV(links)) };
   state.params = mergeParams(JSON.parse(params));
+  state.layout = await loadText(base + "layout.json").then(JSON.parse).catch(() => null);
   const info = state.datasets.find((d) => d.id === id);
   $("dataset-note").textContent = info?.note ?? "";
   $("data-badge").textContent = info?.temporary ? "임시 데이터" : "실제 데이터";
@@ -131,18 +132,26 @@ function renderResult({ res, summary, scenario }) {
 }
 
 function drawPlan(res, scenario) {
-  // 외부 문을 원 둘레에 순서대로 놓은 도식. 실제 평면도 좌표는 data/<id>/layout.json이 생기면 그걸 씁니다.
+  // 외부 문을 data/<id>/layout.json의 각도(평면도 기준)에 놓은 도식. 디자이너 출구 지도가 오면 대체합니다.
   const doors = doorIds();
-  const cx = 200, cy = 200, r = 150;
+  const cx = 200, cy = 205, r = 150;
   const closed = new Set(scenario["닫는_문"] ?? []);
   const waitOf = (d) => res.maxWait[`${d}→${OUT}`] ?? 0;
-  let svg = `<circle cx="${cx}" cy="${cy}" r="${r - 30}" class="arena"/><text x="${cx}" y="${cy}" class="arena-label">KSPO DOME</text>`;
+  const angleOf = (d, i) => {
+    const deg = state.layout?.doors?.[d];
+    return deg !== undefined ? (deg * Math.PI) / 180 : (i / doors.length) * 2 * Math.PI;
+  };
+  let svg = `<circle cx="${cx}" cy="${cy}" r="${r - 40}" class="arena"/><text x="${cx}" y="${cy}" class="arena-label">KSPO DOME</text>`;
+  for (const [g, deg] of Object.entries(state.layout?.gates ?? {})) {
+    const a = (deg * Math.PI) / 180;
+    svg += `<text x="${cx + (r + 42) * Math.sin(a)}" y="${cy - (r + 34) * Math.cos(a) + 4}" class="gate-label">${g}</text>`;
+  }
   doors.forEach((d, i) => {
-    const a = (i / doors.length) * 2 * Math.PI - Math.PI / 2;
-    const x = cx + r * Math.cos(a), y = cy + r * Math.sin(a);
+    const a = angleOf(d, i);
+    const x = cx + r * Math.sin(a), y = cy - r * Math.cos(a);
     const cls = closed.has(d) ? "closed" : level(waitOf(d));
     const n = Math.round(res.doorCounts[d] ?? 0);
-    svg += `<g class="door ${cls}"><circle cx="${x}" cy="${y}" r="22"/><text x="${x}" y="${y - 3}">${d}</text><text x="${x}" y="${y + 11}" class="small">${closed.has(d) ? "닫힘" : n.toLocaleString()}</text></g>`;
+    svg += `<g class="door ${cls}"><circle cx="${x}" cy="${y}" r="17"/><text x="${x}" y="${y - 2}">${d}</text><text x="${x}" y="${y + 9}" class="small">${closed.has(d) ? "닫힘" : n.toLocaleString()}</text></g>`;
   });
   $("plan").innerHTML = svg;
 }

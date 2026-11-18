@@ -32,9 +32,10 @@ figcaption { font-size: 13px; color: var(--muted); }
 svg { width: 100%; height: auto; }
 .arena { fill: #f1f1f1; stroke: #ccc; }
 .arena-label { text-anchor: middle; fill: #999; font-size: 14px; }
+.gate-label { text-anchor: middle; font-size: 12px; font-weight: 600; fill: var(--ink); }
 .door circle { stroke: #fff; stroke-width: 2; }
-.door text { text-anchor: middle; font-size: 11px; fill: #fff; font-weight: 600; }
-.door text.small { font-size: 9px; font-weight: 400; }
+.door text { text-anchor: middle; font-size: 9px; fill: #fff; font-weight: 600; }
+.door text.small { font-size: 7.5px; font-weight: 400; }
 .door.ok circle { fill: var(--ok); }
 .door.mid circle { fill: var(--mid); }
 .door.bad circle { fill: var(--bad); }

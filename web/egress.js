@@ -54,7 +54,10 @@ export function mergeParams(user) {
 
 // ---------------------------------------------------------------- 경로
 
-export function shortestRoutes(net, closed) {
+export const ROUTE_TOLERANCE_M = 5.0; // 이 거리 차이 안의 길은 똑같이 가까운 길로 보고 나눠 감
+
+// 점마다 OUT 쪽 다음 점과 나눠 가는 비율 (model/egress.py next_hops와 같음)
+export function nextHops(net, closed, params) {
   const adj = new Map();
   const add = (x, y, link) => {
     if (!adj.has(x)) adj.set(x, []);
@@ -64,9 +67,7 @@ export function shortestRoutes(net, closed) {
     add(l.a, l.b, l);
     add(l.b, l.a, l);
   }
-  // OUT에서 거꾸로 다익스트라 (작은 그래프라 단순 구현)
   const dist = new Map([[OUT, 0]]);
-  const next = new Map();
   const done = new Set();
   while (true) {
     let node = null;
@@ -82,24 +83,25 @@ export function shortestRoutes(net, closed) {
     for (const [other, link] of adj.get(node) ?? []) {
       if (closed.has(other)) continue;
       const nd = best + link.length_m;
-      if (nd < (dist.get(other) ?? Infinity)) {
-        dist.set(other, nd);
-        next.set(other, node);
-      }
+      if (nd < (dist.get(other) ?? Infinity)) dist.set(other, nd);
     }
   }
-  const routes = {};
   for (const zone of Object.keys(net.zones)) {
     if (!dist.has(zone)) throw new Error(`${zone}에서 OUT까지 갈 수 있는 길이 없습니다 (닫힌 문: ${[...closed].join(", ")})`);
-    const path = [];
-    let node = zone;
-    while (node !== OUT) {
-      path.push([node, next.get(node)]);
-      node = next.get(node);
-    }
-    routes[zone] = path;
   }
-  return routes;
+  const capacity = (l) => params.specific_flow[l.kind] * Math.max(l.width_m - 2 * params.boundary_m, 0);
+  const hops = {};
+  for (const [node, d] of dist) {
+    if (node === OUT) continue;
+    const cands = (adj.get(node) ?? [])
+      .filter(([o, l]) => dist.has(o) && dist.get(o) < d && dist.get(o) + l.length_m <= d + ROUTE_TOLERANCE_M)
+      .map(([o, l]) => [o, capacity(l)]);
+    const total = cands.reduce((s, c) => s + c[1], 0);
+    hops[node] = cands
+      .map(([o, c]) => [o, total > 0 ? c / total : 1 / cands.length])
+      .sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0));
+  }
+  return hops;
 }
 
 // ---------------------------------------------------------------- 계산
@@ -108,7 +110,7 @@ export function simulate(net, params, scenario = {}, maxHours = 6) {
   const dt = Number(params.dt_s);
   const closed = new Set(scenario["닫는_문"] ?? []);
   const zoneDelay = scenario["구역_출발_지연_분"] ?? {};
-  const routes = shortestRoutes(net, closed);
+  const hops = nextHops(net, closed, params);
 
   const linkByPair = new Map();
   for (const l of net.links) {
@@ -136,8 +138,14 @@ export function simulate(net, params, scenario = {}, maxHours = 6) {
     for (let i = 0; i < n; i++) push(departures, Math.round(start / dt) + i, [zone, people / n]);
   }
 
-  const queues = new Map(); // 선 → [[구역, 경로 위치, 인원], ...]
-  const arrivals = new Map(); // 스텝 → [[선, 구역, 위치, 인원]]
+  const queues = new Map(); // 선 → 줄 선 인원
+  const arrivals = new Map(); // 스텝 → [[선, 인원]]
+  const enqueue = (node, amount) => {
+    for (const [nxt, share] of hops[node]) {
+      const k = `${node}|${nxt}`;
+      queues.set(k, (queues.get(k) ?? 0) + amount * share);
+    }
+  };
   const passedMinute = new Map();
   const maxQueue = {};
   const maxWait = {};
@@ -151,64 +159,50 @@ export function simulate(net, params, scenario = {}, maxHours = 6) {
 
   for (let step = 0; step < limit; step++) {
     let outNow = 0;
-    for (const [k, zone, idx, amount] of arrivals.get(step) ?? []) {
-      const [, b] = k.split("|");
+    for (const [k, amount] of arrivals.get(step) ?? []) {
+      const [a, b] = k.split("|");
       if (b === OUT) {
         outNow += amount;
-        const door = k.split("|")[0];
-        doorCounts[door] = (doorCounts[door] ?? 0) + amount;
+        doorCounts[a] = (doorCounts[a] ?? 0) + amount;
       } else {
-        const nk = key(routes[zone][idx + 1]);
-        if (!queues.has(nk)) queues.set(nk, []);
-        queues.get(nk).push([zone, idx + 1, amount]);
+        enqueue(b, amount);
       }
     }
     arrivals.delete(step);
-    for (const [zone, amount] of departures.get(step) ?? []) {
-      const nk = key(routes[zone][0]);
-      if (!queues.has(nk)) queues.set(nk, []);
-      queues.get(nk).push([zone, 0, amount]);
-    }
+    for (const [zone, amount] of departures.get(step) ?? []) enqueue(zone, amount);
     departures.delete(step);
 
-    for (const [k, q] of queues) {
-      if (!q.length) continue;
+    for (const [k, waiting] of [...queues]) {
+      if (waiting <= 1e-9) continue;
       const l = linkByPair.get(k);
       const c = cap(l);
-      const waiting = q.reduce((s, it) => s + it[2], 0);
       const name = label(k);
       if (waiting > (maxQueue[name] ?? 0)) {
         maxQueue[name] = waiting;
         maxWait[name] = c > 0 ? (waiting / c) * dt : Infinity;
       }
-      let left = c;
-      while (q.length && left > 1e-9) {
-        const [zone, idx, amount] = q[0];
-        const take = Math.min(amount, left);
-        left -= take;
-        push(arrivals, step + travel(l), [k, zone, idx, take]);
-        passedMinute.set(k, (passedMinute.get(k) ?? 0) + take);
-        if (take >= amount - 1e-9) q.shift();
-        else q[0][2] -= take;
-      }
+      const take = Math.min(waiting, c);
+      queues.set(k, waiting - take);
+      push(arrivals, step + travel(l), [k, take]);
+      passedMinute.set(k, (passedMinute.get(k) ?? 0) + take);
     }
     doneCount += outNow;
     outByStep.push(doneCount);
 
     if (((step + 1) * dt) % 60 === 0) {
       const minute = Math.floor(((step + 1) * dt) / 60);
-      const keys = new Set([...passedMinute.keys(), ...[...queues].filter(([, q]) => q.length).map(([k]) => k)]);
+      const keys = new Set([...passedMinute.keys(), ...[...queues].filter(([, q]) => q > 1e-9).map(([k]) => k)]);
       for (const k of keys) {
         timeline.push({
           분: minute,
           선: label(k),
           통과_인원: Math.round((passedMinute.get(k) ?? 0) * 10) / 10,
-          대기_인원: Math.round((queues.get(k) ?? []).reduce((s, it) => s + it[2], 0) * 10) / 10,
+          대기_인원: Math.round((queues.get(k) ?? 0) * 10) / 10,
         });
       }
       passedMinute.clear();
     }
-    const anyQueue = [...queues.values()].some((q) => q.length);
+    const anyQueue = [...queues.values()].some((q) => q > 1e-6);
     if (doneCount >= total - 1e-6 && departures.size === 0 && !anyQueue && arrivals.size === 0) {
       finished = true;
       break;
@@ -228,7 +222,7 @@ export function simulate(net, params, scenario = {}, maxHours = 6) {
     timeline,
     outByStep,
     dt,
-    routes: Object.fromEntries(Object.entries(routes).map(([z, p]) => [z, [...p.map((x) => x[0]), OUT]])),
+    routes: hops,
   };
 }
 

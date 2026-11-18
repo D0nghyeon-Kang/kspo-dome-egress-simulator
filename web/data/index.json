@@ -1,4 +1,4 @@
 [
-  {"id": "sample", "name": "임시 데이터 (14,300석, 외부 문 9곳)", "temporary": true,
+  {"id": "sample", "name": "임시 데이터 (14,300석, 게이트 3곳·방풍실 9곳)", "temporary": true,
    "note": "숫자는 모두 임시값입니다. 실제 좌석표·출입구 표가 오면 data/real/로 추가됩니다."}
 ]
