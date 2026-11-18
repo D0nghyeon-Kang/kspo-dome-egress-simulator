@@ -3,15 +3,16 @@
 import { readFileSync } from "node:fs";
 import { parseCSV, readSeats, readLinks, mergeParams, simulate, summarize } from "./egress.js";
 
-const dir = new URL("./data/sample/", import.meta.url);
+const refAll = JSON.parse(readFileSync(new URL("./py_reference.json", import.meta.url), "utf8"));
+let failed = 0;
+for (const ds of ["sample", "real"]) {
+const dir = new URL(`./data/${ds}/`, import.meta.url);
 const net = {
   zones: readSeats(parseCSV(readFileSync(new URL("seats.csv", dir), "utf8"))),
   links: readLinks(parseCSV(readFileSync(new URL("links.csv", dir), "utf8"))),
 };
 const params = mergeParams(JSON.parse(readFileSync(new URL("params.json", dir), "utf8")));
-const ref = JSON.parse(readFileSync(new URL("./py_reference.json", import.meta.url), "utf8"));
-
-let failed = 0;
+const ref = refAll[ds];
 for (const [name, scenario] of Object.entries(params.scenarios)) {
   const js = summarize(simulate(net, params, scenario), name, scenario);
   const py = ref[name];
@@ -34,6 +35,7 @@ for (const [name, scenario] of Object.entries(params.scenarios)) {
     failed++;
     console.log(`✗ ${name} 최대 대기: JS ${jt.최대_대기_초} / Python ${pt.최대_대기_초}`);
   }
-  if (!failed) console.log(`✓ ${name}: 전원 퇴장 ${js["전원_퇴장_분"]}분, 90% ${js["90%_퇴장_분"]}분, 최대 대기 ${jt.최대_대기_초}초`);
+  if (!failed) console.log(`✓ ${ds}/${name}: 전원 퇴장 ${js["전원_퇴장_분"]}분, 90% ${js["90%_퇴장_분"]}분, 최대 대기 ${jt.최대_대기_초}초`);
+}
 }
 process.exit(failed ? 1 : 0);

@@ -1,0 +1,35 @@
+{
+  "source_url": "https://www.ksponco.or.kr/attachFiles/download/kspo/kspodome_dae.zip",
+  "checked_date": "2026-11-18",
+  "zip_sha256": "6e28026bceac5c0d44a7ee8782491b597f427aef687d0440cfffd24ebed78e35",
+  "dae_sha256": "bdafcd0b72adc5df1ff1272740ca199f8bdf6614eb4988394f4808b069d65b01",
+  "created": "2023-01-17T08:49:04Z",
+  "modified": "2023-01-17T08:49:04Z",
+  "authoring_tool": "SketchUp 22.0.316",
+  "unit": {
+    "meter": "0.0254",
+    "name": "inch"
+  },
+  "up_axis": "Z_UP",
+  "node_count": 83322,
+  "geometry_count": 100162,
+  "node_name_matches": {
+    "N207": 0,
+    "N208": 0,
+    "N209": 0,
+    "N210": 0,
+    "N211": 0,
+    "N212": 0,
+    "N213": 0,
+    "N214": 0,
+    "N215": 0,
+    "방풍실": 0,
+    "출입구": 0,
+    "door": 0,
+    "Door": 0,
+    "exit": 0,
+    "Exit": 0
+  },
+  "width_extracted": false,
+  "result": "단위 메타데이터는 확인. 실번호 N207~N215 또는 문/출입구로 명명된 노드와 대응되는 문일람표를 확보하지 못해 개별 유효폭 미확정. 형상의 실제 통행 기능까지 증명하는 자료가 아님."
+}

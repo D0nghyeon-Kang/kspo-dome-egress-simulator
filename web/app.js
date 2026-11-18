@@ -33,7 +33,7 @@ async function loadDataset(id) {
   state.layout = await loadText(base + "layout.json").then(JSON.parse).catch(() => null);
   const info = state.datasets.find((d) => d.id === id);
   $("dataset-note").textContent = info?.note ?? "";
-  $("data-badge").textContent = info?.temporary ? "임시 데이터" : "실제 데이터";
+  $("data-badge").textContent = info?.badge ?? (info?.temporary ? "임시 데이터" : "실제 데이터");
   $("data-badge").classList.toggle("warn", !!info?.temporary);
   fillForm();
 }
@@ -53,6 +53,7 @@ function fillForm() {
   $("speed-flat").value = p.speed_mps["평지"];
   $("speed-stair").value = p.speed_mps["계단"];
   $("boundary").value = p.boundary_m;
+  $("door-width").value = state.net.links.find((l) => l.kind === "문")?.width_m ?? 2.35;
   $("doors").innerHTML = doorIds()
     .map((d) => `<label class="chip"><input type="checkbox" name="door" value="${d}">${d}</label>`)
     .join("");
@@ -84,6 +85,7 @@ function currentInputs() {
     설명: "지금 입력한 조건",
     닫는_문: [...document.querySelectorAll("input[name=door]:checked")].map((el) => el.value),
     구역_출발_지연_분: Number($("floor-delay").value) ? { "Z-F": Number($("floor-delay").value) } : {},
+    문_폭_m: Number($("door-width").value) || undefined,
   };
   return { net: { zones, links: state.net.links }, params, scenario };
 }

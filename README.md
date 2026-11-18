@@ -32,6 +32,9 @@
 출구·복도 번호 기준: `docs/KSPO_DOME_2F_exit_numbers.png` (외부 문 E-1~E-9 = 방풍실 #1~#9, 게이트 2-1·2-2·2-3문에 3개씩 / 2층 복도 C-2-01~12, 북쪽부터 시계 방향)
 
 ```bash
+python3 -m model.make_real                       # 실제 좌석 입력 만들기 (data/raw/seats_exits_v1 → data/processed/real/)
+python3 -m model.egress --data data/processed/real --scenario S0   # 실제 좌석 기준 계산
+python3 -m model.egress --data data/processed/real --scenario W180 # 문 폭 1.8m 민감도
 python3 model/make_sample.py                     # 임시 입력 파일 만들기 (data/processed/sample/)
 python3 -m model.egress --scenario S0            # 기본 시나리오 계산 → results/S0/
 python3 -m model.egress --scenario S1            # 2-2문(북쪽 게이트) 전체 폐쇄
@@ -41,7 +44,11 @@ python3 -m unittest model/test_egress.py -v      # 손계산 시험 T1~T4
 
 - **입력** (`--data` 폴더): `seats.csv`(구역ID, 층, 좌석수, 플로어여부, 판매여부), `links.csv`(출발점, 도착점, 길이_m, 폭_m, 종류, 메모), `params.json`(기준값·시나리오). `exits.csv`는 참고용.
 - **결과**: `summary.json`(전원·90% 퇴장 시간, 병목 상위 5, 외부 문별 인원, 사용한 기준값), `timeline.csv`(1분마다 선별 통과·대기 인원)
-- 지금 `data/processed/sample/`의 숫자는 **모두 임시값**입니다. 실제 표가 오면 새 폴더(예: `data/processed/real/`)에 두고 `--data`로 바꿉니다.
+- 시나리오 키: `닫는_문`(목록), `구역_출발_지연_분`(구역ID 앞부분 → 분), `동시_출발`, `premove_min`, `문_폭_m`(종류가 '문'인 선의 폭을 바꿈, 민감도용)
+- `data/processed/sample/`: **모두 임시값** (구조 확인용)
+- `data/processed/real/`: **실제 좌석 수 14,151석**(플로어 제외)과 도면 위치. 원본은 `data/raw/seats_exits_v1/`(이승원, 11/18)이며 고치지 않습니다. 모델ID↔원본ID는 `id_map.csv`.
+  - 아직 **가정값**: 외부 문 폭 2.35m(실명표 '2,350'이 문 폭인지 미확인), 구역별 경로(2층 좌석은 관중석 출입구 13곳, 3층 좌석은 계단 24곳에 똑같이 나눔), 출입구·계단 폭 2.4m, 복도 길이·폭. 자세한 내용은 `model/make_real.py` 맨 위.
+  - 문 폭 민감도(S0 조건): 2.35m 14.8분 / 2.0m 17.3분 / 1.8m 19.3분
 
 ## 웹 화면 (뼈대)
 
@@ -54,7 +61,7 @@ python3 web/py_reference.py               # (모델을 고쳤으면) 비교 기�
 ```
 
 - 화면: ① 공연 조건 ② 병목 결과 ③ 시나리오 비교 ④ 보고서(인쇄/PDF)
-- 데이터: `web/data/index.json`에 데이터 묶음을 등록하고 `web/data/<id>/`에 `seats.csv`·`links.csv`·`params.json`을 둡니다.
+- 데이터: `web/data/index.json`에 데이터 묶음을 등록하고 `web/data/<id>/`에 `seats.csv`·`links.csv`·`params.json`·`layout.json`을 둡니다. 지금은 `real`(기본)과 `sample`.
 - 디자인: `web/style.css`는 기능 확인용 기본 스타일입니다. 디자이너 시안이 오면 바꿉니다.
 - 배포: 저장소를 공개로 바꾼 뒤 `.github/workflows/deploy-web.yml`을 실행하면 GitHub Pages로 올라갑니다.
 

@@ -48,7 +48,7 @@ def main() -> None:
         links.append((seg, gate, 22.0, 8.0, "평지", "추정: 복도→게이트 홀"))
         for n in doors:
             links.append((gate, f"E-{n}", 5.0, 3.0, "평지", "추정"))
-            links.append((f"E-{n}", "OUT", 3.0, 2.35, "문", "평면도 치수: 방풍실 폭 2,350mm"))
+            links.append((f"E-{n}", "OUT", 3.0, 2.35, "문", "가정: 실명표 2,350(문 폭인지 미확인)"))
             exits.append({"출입구ID": f"E-{n}", "종류": "외부 문(방풍실)", "층": 2, "폭_m": 2.35, "연결구역": f"방풍실 #{n} ({gate})"})
 
     # 객석 (임시)

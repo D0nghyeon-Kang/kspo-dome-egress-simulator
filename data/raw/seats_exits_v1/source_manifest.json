@@ -1,0 +1,68 @@
+{
+  "date": "2026-11-18",
+  "basis": "attached sources",
+  "files": [
+    {
+      "filename": "KSPO DOME 1층.pdf",
+      "sha256": "2454ab4489b095844b727c3920f4cfda720651e6a6c6e22eaad959a04c8d6538",
+      "bytes": 1788919
+    },
+    {
+      "filename": "KSPO DOME 2층.pdf",
+      "sha256": "30b906fc6a9478a7773a2d2c2ae45357b17e74228522713b4db029031f3f4b16",
+      "bytes": 4093413
+    },
+    {
+      "filename": "KSPO DOME 3층.pdf",
+      "sha256": "42516fdd450e37de6acac6bbddf71ddceec1d76c33b50745b7494eddd1051ef3",
+      "bytes": 4672675
+    },
+    {
+      "filename": "_talkf_dJMcblN9dwn_3MN4wSRNuUgtW4NKAj9XR1_f_88685d1ef9f8.jpeg",
+      "sha256": "c4428e1545885ca4881a53dcb65e228b2398ce512733ca189384ebf90a4c60a4",
+      "bytes": 1026191
+    },
+    {
+      "filename": "좌석배치도.zip",
+      "sha256": "8ce15acd474f1accc185d59d7d670e44664e95e152c9a4d6061fffbc954820a2",
+      "bytes": 5930771
+    }
+  ],
+  "supplemental_sources": [
+    {
+      "source_url": "https://www.ksponco.or.kr/attachFiles/download/kspo/kspodome_dae.zip",
+      "checked_date": "2026-11-18",
+      "zip_sha256": "6e28026bceac5c0d44a7ee8782491b597f427aef687d0440cfffd24ebed78e35",
+      "dae_sha256": "bdafcd0b72adc5df1ff1272740ca199f8bdf6614eb4988394f4808b069d65b01",
+      "created": "2023-01-17T08:49:04Z",
+      "modified": "2023-01-17T08:49:04Z",
+      "authoring_tool": "SketchUp 22.0.316",
+      "unit": {
+        "meter": "0.0254",
+        "name": "inch"
+      },
+      "up_axis": "Z_UP",
+      "node_count": 83322,
+      "geometry_count": 100162,
+      "node_name_matches": {
+        "N207": 0,
+        "N208": 0,
+        "N209": 0,
+        "N210": 0,
+        "N211": 0,
+        "N212": 0,
+        "N213": 0,
+        "N214": 0,
+        "N215": 0,
+        "방풍실": 0,
+        "출입구": 0,
+        "door": 0,
+        "Door": 0,
+        "exit": 0,
+        "Exit": 0
+      },
+      "width_extracted": false,
+      "result": "단위 메타데이터는 확인. 실번호 N207~N215 또는 문/출입구로 명명된 노드와 대응되는 문일람표를 확보하지 못해 개별 유효폭 미확정. 형상의 실제 통행 기능까지 증명하는 자료가 아님."
+    }
+  ]
+}

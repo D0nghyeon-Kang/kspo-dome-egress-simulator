@@ -69,6 +69,14 @@ class BehaviourTest(unittest.TestCase):
         res = egress.simulate(net, P, SAME_TIME)
         self.assertAlmostEqual(sum(res.door_counts.values()), 100)
 
+    def test_door_width_scenario_scales_door_bottleneck(self):
+        """문_폭_m: 문 폭을 줄이면 문이 병목인 퇴장이 그만큼 느려짐 (유효 폭 비율)."""
+        net = Network({"Z": 1000}, [Link("Z", "OUT", 1, 2.35, "문")])
+        wide = egress.simulate(net, P, SAME_TIME)
+        narrow = egress.simulate(net, P, {**SAME_TIME, "문_폭_m": 1.8})
+        self.assertAlmostEqual(narrow.finish_s / wide.finish_s, (2.35 - 0.3) / (1.8 - 0.3), delta=0.05)
+        self.assertEqual(net.links[0].width_m, 2.35)  # 원래 입력은 그대로
+
     def test_unreachable_zone_is_reported(self):
         net = Network({"A": 10}, [Link("A", "E-1", 1, 2.35, "평지"), Link("E-1", "OUT", 1, 2.35, "문")])
         with self.assertRaises(ValueError):

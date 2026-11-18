@@ -1,0 +1,27 @@
+{
+  "checked_date": "2026-11-18",
+  "csv_encoding": "UTF-8 BOM",
+  "seats_rows": 55,
+  "seats_sum_excluding_unknown_floor": 14151,
+  "seat_label_discrepancies": [
+    "S42",
+    "ACCESSIBLE",
+    "BOX_ALL"
+  ],
+  "exits_rows": 55,
+  "vestibules": 9,
+  "portal_candidates": 13,
+  "stair_label_locations": 33,
+  "width_confirmed": 0,
+  "width_unknown": 55,
+  "unique_ids": true,
+  "evidence_covers_all_exit_ids": true,
+  "eps_labels_machine_checked": 51,
+  "ready_for_egress_time_calculation": false,
+  "remaining_required": [
+    "effective_widths",
+    "seat_to_exit_routes",
+    "floor_occupancy",
+    "opening_conditions"
+  ]
+}

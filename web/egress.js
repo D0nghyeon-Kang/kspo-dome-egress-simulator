@@ -107,6 +107,11 @@ export function nextHops(net, closed, params) {
 // ---------------------------------------------------------------- 계산
 
 export function simulate(net, params, scenario = {}, maxHours = 6) {
+  if (scenario["문_폭_m"] != null) {
+    // 확인 안 된 외부 문 폭을 바꿔 보는 민감도 시나리오: 종류가 '문'인 선의 폭을 모두 이 값으로
+    const w = Number(scenario["문_폭_m"]);
+    net = { zones: net.zones, links: net.links.map((l) => (l.kind === "문" ? { ...l, width_m: w } : l)) };
+  }
   const dt = Number(params.dt_s);
   const closed = new Set(scenario["닫는_문"] ?? []);
   const zoneDelay = scenario["구역_출발_지연_분"] ?? {};

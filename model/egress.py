@@ -173,6 +173,10 @@ class Result:
 
 def simulate(net: Network, params: dict, scenario: dict | None = None, max_hours: float = 6) -> Result:
     scenario = scenario or {}
+    if "문_폭_m" in scenario:
+        # 확인 안 된 외부 문 폭을 바꿔 보는 민감도 시나리오: 종류가 '문'인 선의 폭을 모두 이 값으로
+        w = float(scenario["문_폭_m"])
+        net = Network(net.zones, [Link(l.a, l.b, l.length_m, w, l.kind) if l.kind == "문" else l for l in net.links])
     dt = float(params["dt_s"])
     closed = set(scenario.get("닫는_문", []))
     zone_delay_min: dict[str, float] = scenario.get("구역_출발_지연_분", {})
