@@ -65,6 +65,19 @@ python3 web/py_reference.py               # (모델을 고쳤으면) 비교 기�
 - 디자인: `web/style.css`는 기능 확인용 기본 스타일입니다. 디자이너 시안이 오면 바꿉니다.
 - 배포: 저장소를 공개로 바꾼 뒤 `.github/workflows/deploy-web.yml`을 실행하면 GitHub Pages로 올라갑니다.
 
+## 실측 검증 (실시간 인구 ↔ 계산)
+
+공연일에 모은 올림픽공원 실시간 인구가 줄어드는 곡선과 계산한 퇴장 곡선을 겹쳐 봅니다.
+
+```bash
+python3 validation/compare_population.py --show 1120_로이킴      # → results/validation/1120_로이킴/ (summary.json, compare.csv, compare.png)
+python3 -m unittest validation/test_compare.py -v              # 가짜 실측으로 비교 코드 시험
+```
+
+- 공연 종료 시각은 `validation/shows.json`에 근거와 함께 적습니다. 비어 있으면 인구가 줄기 시작한 시각으로 추정합니다(실제보다 5~10분 늦을 수 있음).
+- 실시간 인구는 공원 전체 단위라 외부 문을 나와 공원 밖까지 걷는 시간(`--walk-min`, 기본 5분, 가정)만큼 계산 곡선을 늦춰 비교합니다.
+- 비교하는 것: 빠진 인원(실측 ÷ 관객 수), 50%·90%가 빠진 시각, 두 곡선의 평균 차이. 문별 결과는 이 데이터로 검증할 수 없습니다.
+
 ## 활용 데이터
 
 **한국체육산업개발(주) 개방 데이터**
