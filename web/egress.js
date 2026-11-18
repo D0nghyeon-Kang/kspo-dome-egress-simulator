@@ -156,6 +156,7 @@ export function simulate(net, params, scenario = {}, maxHours = 6) {
   const maxWait = {};
   const doorCounts = {};
   const outByStep = [];
+  const doorOutByStep = {}; // 외부 문 → 스텝별 나간 인원 (공연장 밖 연결에 씀)
   const total = Object.values(net.zones).reduce((s, v) => s + v, 0);
   let doneCount = 0;
   const timeline = [];
@@ -169,6 +170,7 @@ export function simulate(net, params, scenario = {}, maxHours = 6) {
       if (b === OUT) {
         outNow += amount;
         doorCounts[a] = (doorCounts[a] ?? 0) + amount;
+        (doorOutByStep[a] ??= [])[step] = (doorOutByStep[a][step] ?? 0) + amount;
       } else {
         enqueue(b, amount);
       }
@@ -226,6 +228,7 @@ export function simulate(net, params, scenario = {}, maxHours = 6) {
     maxWait,
     timeline,
     outByStep,
+    doorOutByStep,
     dt,
     routes: hops,
   };

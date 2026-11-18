@@ -60,7 +60,7 @@ node web/egress.test.mjs                  # 브라우저 계산이 파이썬 계
 python3 web/py_reference.py               # (모델을 고쳤으면) 비교 기준 다시 만들기
 ```
 
-- 화면: ① 공연 조건 ② 병목 결과 ③ 시나리오 비교 ④ 보고서(인쇄/PDF)
+- 화면: ① 공연 조건 ② 병목 결과 ③ 시나리오 비교(대표 3개 × 문 폭 2.35·2.0·1.8m) ④ 공연장 밖(역·주차장 도착 시간대, `web/data/outside.json` 가정값) ⑤ 보고서(인쇄/PDF)
 - 데이터: `web/data/index.json`에 데이터 묶음을 등록하고 `web/data/<id>/`에 `seats.csv`·`links.csv`·`params.json`·`layout.json`을 둡니다. 지금은 `real`(기본)과 `sample`.
 - 디자인: `web/style.css`는 기능 확인용 기본 스타일입니다. 디자이너 시안이 오면 바꿉니다.
 - 배포: 저장소를 공개로 바꾼 뒤 `.github/workflows/deploy-web.yml`을 실행하면 GitHub Pages로 올라갑니다.

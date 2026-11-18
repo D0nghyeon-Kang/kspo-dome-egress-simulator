@@ -169,6 +169,7 @@ class Result:
     max_wait_s: dict[str, float]
     timeline: list[dict] = field(default_factory=list)
     routes: dict[str, list[str]] = field(default_factory=dict)
+    door_out_by_step: dict[str, dict[int, float]] = field(default_factory=dict)  # 외부 문 → {스텝: 나간 인원}
 
 
 def simulate(net: Network, params: dict, scenario: dict | None = None, max_hours: float = 6) -> Result:
@@ -213,6 +214,7 @@ def simulate(net: Network, params: dict, scenario: dict | None = None, max_hours
     max_queue: dict[str, float] = defaultdict(float)
     max_wait: dict[str, float] = defaultdict(float)
     door_counts: dict[str, float] = defaultdict(float)
+    door_out: dict[str, dict[int, float]] = defaultdict(lambda: defaultdict(float))
     out_by_step: list[float] = []
     total = sum(net.zones.values())
     done = 0.0
@@ -229,6 +231,7 @@ def simulate(net: Network, params: dict, scenario: dict | None = None, max_hours
             if pair[1] == OUT:
                 out_now += amount
                 door_counts[pair[0]] += amount
+                door_out[pair[0]][step] += amount
             else:
                 for nxt, share in hops[pair[1]]:
                     queues[(pair[1], nxt)] += amount * share
@@ -280,10 +283,16 @@ def simulate(net: Network, params: dict, scenario: dict | None = None, max_hours
         max_wait_s=dict(max_wait),
         timeline=timeline,
         routes={node: [f"{n} ({share:.0%})" for n, share in nh] for node, nh in hops.items()},
+        door_out_by_step={d: dict(v) for d, v in door_out.items()},
     )
 
 
 # ---------------------------------------------------------------- 출력
+
+def round1(x: float) -> float:
+    """소수 첫째 자리 반올림(.5는 올림). 브라우저(JS Math.round)와 같은 값을 내려고 씁니다."""
+    return math.floor(x * 10 + 0.5) / 10
+
 
 def summarize(res: Result, params: dict, scenario_name: str, scenario: dict) -> dict:
     top = sorted(res.max_wait_s.items(), key=lambda kv: kv[1], reverse=True)[:5]
@@ -291,8 +300,8 @@ def summarize(res: Result, params: dict, scenario_name: str, scenario: dict) -> 
         "시나리오": scenario_name,
         "설명": scenario.get("설명", ""),
         "총_인원": round(res.total_people),
-        "전원_퇴장_분": round(res.finish_s / 60, 1),
-        "90%_퇴장_분": round(res.t90_s / 60, 1),
+        "전원_퇴장_분": round1(res.finish_s / 60),
+        "90%_퇴장_분": round1(res.t90_s / 60),
         "병목_상위5": [{"선": k, "최대_대기_초": round(v), "최대_대기_인원": round(res.max_queue[k])} for k, v in top],
         "외부_문별_인원": {k: round(v) for k, v in sorted(res.door_counts.items())},
         "사용한_기준값": {k: params[k] for k in ("dt_s", "specific_flow", "boundary_m", "speed_mps", "premove_min")},
