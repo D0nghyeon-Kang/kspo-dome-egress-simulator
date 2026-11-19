@@ -9,8 +9,10 @@
 
 가정값 (원본에 없음, 기관 확인 전까지 '가정'으로 표시)
 - [가정 A] 외부 문 폭 2.35m: 실명표의 '2,350'이 문 폭인지 확인되지 않음 → 시나리오 W180·W200으로 민감도 확인
-- [가정 B] 구역별 퇴장 경로 미확정 → 2층 좌석은 관중석 출입구 13곳에, 3층 좌석은 하부 연결이 확인되지 않은
-  S3-14~16을 뺀 계단 24곳에 똑같이 나눔. (원본 README: '인접좌석' 열로 자동 경로를 만들지 말 것)
+- [판독 추정] 구역 → 출입구·계단 배정: data/raw/data_inputs_v2/zone_exit_links.csv (이승원, 11/19).
+  좌석배치도 구역 경계 각도로 가장 가까운 관중석 출입구(2층)·계단(3층)에 비율대로 나눔. 도면 판독 추정이며 실제 동선은 미확인.
+  (이 파일이 없으면 [가정 B]: 2층은 출입구 13곳, 3층은 S3-14~16을 뺀 계단 24곳에 똑같이 나눔)
+- [가정 E] 장애인석 82석은 인접 출입구 후보 3곳에, BOX 121석은 가장 가까운 계단 2곳에 나눔
 - [가정 C] 출입구·계단 폭 미확정 → 임시 데이터와 같은 값(관중석 출입구 2.4m, 계단 2.4m)
 - [가정 D] 복도·게이트 길이와 폭은 임시 데이터와 같은 추정값 (복도 반지름 48m, 한 구간 25m, 폭 5m)
 - [제외] 플로어 인원(행사별 자료 없음)과 1층 게이트·N101 신설피난통로는 v1에서 뺌
@@ -80,6 +82,49 @@ def split(total: int, n: int) -> list[int]:
     return [q + (1 if i < r else 0) for i in range(n)]
 
 
+ZONE_LINKS = ROOT / "data" / "raw" / "data_inputs_v2" / "zone_exit_links.csv"
+# 판독표에 배정이 없는 좌석의 가정 배정 [가정 E]
+ACCESSIBLE_TO = ["P2-C13", "P2-C01", "P2-C02"]  # 판독표의 인접 출입구 후보에 똑같이 나눔
+BOX_TO = {"S3-24": "BOX 1~4 (북서 약 280°~320°)", "S3-06": "BOX 5~8 (북동 약 40°~85°)"}  # 각 묶음 가운데에 가장 가까운 계단
+
+
+def zone_assignments(seats_raw, portals, stairs_used, floor2, floor3):
+    """(구역ID, 층, 좌석 수, 가는 곳, 메모) 목록.
+    판독표(이승원 zone_exit_links.csv, 11/19)가 있으면 구역별로 나누고, 없으면 출입구·계단에 똑같이 나눕니다."""
+    out = []
+    if ZONE_LINKS.exists():
+        seats = {r["구역ID"]: int(r["좌석 수"]) for r in seats_raw if r["좌석 수"]}
+        by_zone: dict[str, list[dict]] = {}
+        for r in read_csv(ZONE_LINKS):
+            if r["배분좌석수"] and r["구역ID"].startswith("S"):
+                by_zone.setdefault(r["구역ID"], []).append(r)
+        for zone, rows in by_zone.items():
+            # 비율대로 나누되 합이 구역 좌석 수와 정확히 같게 (큰 나머지부터 1석씩)
+            total = seats[zone]
+            raw = [total * float(r["배분비율"]) for r in rows]
+            counts = [int(x) for x in raw]
+            for i in sorted(range(len(rows)), key=lambda i: raw[i] - counts[i], reverse=True)[: total - sum(counts)]:
+                counts[i] += 1
+            for r, n in zip(rows, counts):
+                fl, target = int(r["층"]), r["출입구ID"]
+                if fl == 3 and target not in stairs_used:
+                    raise ValueError(f"{zone}가 쓰지 않는 계단 {target}로 배정됨")
+                out.append((f"Z{fl}-{zone}-{target}", fl, n, target, f"[판독 추정] {zone} 좌석의 {float(r['배분비율']):.0%} → {target} (좌석배치도 각도 기준)"))
+        for target, n in zip(ACCESSIBLE_TO, split(seats["ACCESSIBLE"], len(ACCESSIBLE_TO))):
+            out.append((f"Z2-ACC-{target}", 2, n, target, "[가정 E] 장애인석: 판독표의 인접 출입구 후보 3곳에 똑같이 나눔(휠체어 동선 미확인)"))
+        for (target, label), n in zip(BOX_TO.items(), split(seats["BOX_ALL"], len(BOX_TO))):
+            out.append((f"Z3-BOX-{target}", 3, n, target, f"[가정 E] {label} → 가장 가까운 계단 (전용 동선 미확인)"))
+        assigned = sum(x[2] for x in out)
+        if assigned != floor2 + floor3:
+            raise ValueError(f"배정 좌석 {assigned} ≠ 좌석 수 {floor2 + floor3}")
+        return out
+    for p, n in zip(portals, split(floor2, len(portals))):
+        out.append((f"Z2-{p}", 2, n, p, "[가정 B] 2층 좌석을 관중석 출입구 13곳에 똑같이 나눔"))
+    for s, n in zip(stairs_used, split(floor3, len(stairs_used))):
+        out.append((f"Z3-{s}", 3, n, s, "[가정 B] 3층 좌석을 계단 24곳에 똑같이 나눔"))
+    return out
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     seats_raw = read_csv(RAW / "seats.csv")
@@ -113,28 +158,24 @@ def main() -> None:
             idmap.append({"모델ID": f"E-{n}", "원본ID": nid, "종류": "외부 문(방풍실)", "각도_도": round(deg), "붙는_복도": seg, "확인": "위치 확인 / 폭 미확인"})
         layout["gates"][f"{gate[2:]}문".replace("G-", "")] = round(angles[1])
 
-    for p, n_seats in zip(portals, split(floor2, len(portals))):
+    for p in portals:
         deg = bearing(*evid[p], c2)
         seg, arc = nearest_corridor(deg)
-        z = f"Z2-{p}"
-        zones.append({"구역ID": z, "층": 2, "좌석수": n_seats, "플로어여부": "N", "판매여부": "Y"})
-        links.append((z, p, 15.0, PORTAL_W_M, "평지", "[가정 B·C] 2층 좌석 → 관중석 출입구"))
         links.append((p, seg, round(5.0 + arc, 1), PORTAL_W_M, "평지", "출입구 위치는 도면 좌표, 거리는 복도 반지름 48m 기준"))
-        idmap.append({"모델ID": p, "원본ID": p, "종류": "관중석 출입구 후보", "각도_도": round(deg), "붙는_복도": seg, "확인": "위치 후보 / 폭·좌석 연결 미확인"})
-
-    stair_seats = dict(zip(stairs_used, split(floor3, len(stairs_used))))
+        idmap.append({"모델ID": p, "원본ID": p, "종류": "관중석 출입구 후보", "각도_도": round(deg), "붙는_복도": seg, "확인": "위치 후보 / 폭 미확인"})
     for s in stairs3:
         deg = bearing(*evid[s], c3)
         seg, arc = nearest_corridor(deg)
         used = s in stairs_used
         idmap.append({"모델ID": s if used else "-", "원본ID": s, "종류": "3층 계단", "각도_도": round(deg), "붙는_복도": seg if used else "-",
-                      "확인": "하부 연결 추정" if used else "하부 미확인 → v1에서 뺌"})
-        if not used:
-            continue
-        z = f"Z3-{s}"
-        zones.append({"구역ID": z, "층": 3, "좌석수": stair_seats[s], "플로어여부": "N", "판매여부": "Y"})
-        links.append((z, s, 15.0, STAIR_W_M, "평지", "[가정 B·C] 3층 좌석 → 계단 입구"))
-        links.append((s, seg, round(15.0 + arc, 1), STAIR_W_M, "계단", "[가정 C] 3층→2층 복도 계단, 층고 기준 15m"))
+                      "확인": "하부 연결 추정" if used else "하부 미확인 → 뺌"})
+        if used:
+            links.append((s, seg, round(15.0 + arc, 1), STAIR_W_M, "계단", "[가정 C] 3층→2층 복도 계단, 층고 기준 15m"))
+
+    # 좌석 → 출입구·계단 배정
+    for zid, fl, n, target, note in zone_assignments(seats_raw, portals, stairs_used, floor2, floor3):
+        zones.append({"구역ID": zid, "층": fl, "좌석수": n, "플로어여부": "N", "판매여부": "Y"})
+        links.append((zid, target, 15.0, PORTAL_W_M if fl == 2 else STAIR_W_M, "평지", note))
 
     def write(name, rows, fields):
         with (OUT_DIR / name).open("w", newline="", encoding="utf-8") as f:
