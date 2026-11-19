@@ -93,6 +93,7 @@ function currentInputs() {
       ? Object.fromEntries(state.seatsRows.filter((r) => String(r["층"]) === "3").map((r) => [r["구역ID"], Number($("floor-delay").value)]))
       : {},
     문_폭_m: Number($("door-width").value) || undefined,
+    문_통과량: Number($("door-flow").value) || undefined,
   };
   return { net: { zones, links: state.net.links }, params, scenario };
 }
@@ -187,7 +188,7 @@ function drawCurve(res) {
 // 대표 시나리오(S로 시작)와 현재 조건. 시험용(T)·민감도(W)는 열로 접어 넣습니다.
 function renderCompare(net, params, current) {
   const widths = params["민감도_문_폭_m"] ?? DEFAULT_WIDTHS;
-  const list = Object.entries(params.scenarios).filter(([n]) => /^S/.test(n));
+  const list = Object.entries(params.scenarios).filter(([n]) => /^(S|Q)/.test(n));
   list.push(["현재", current]);
   const rows = [];
   for (const [name, sc] of list) {
@@ -292,7 +293,7 @@ function renderReport({ res, summary, params, scenario }) {
       <li>닫은 외부 문: ${closed}</li>
       <li>출발 퍼짐: 종료 후 ${params.premove_min[0]}~${params.premove_min[1]}분, 3층 출발 지연 ${delays[0] ?? 0}분</li>
       <li>외부 문 폭: ${doorW}m (가정값, 기관 확인 중)</li>
-      <li>통과 속도: 문·평지 ${params.specific_flow["평지"]}, 계단 ${params.specific_flow["계단"]} 명/초/m · 보행 속도: 평지 ${params.speed_mps["평지"]}, 계단 ${params.speed_mps["계단"]} m/초</li>
+      <li>통과 속도: 문 ${scenario["문_통과량"] ?? params.specific_flow["문"]}, 평지 ${params.specific_flow["평지"]}, 계단 ${params.specific_flow["계단"]} 명/초/m · 보행 속도: 평지 ${params.speed_mps["평지"]}, 계단 ${params.speed_mps["계단"]} m/초</li>
     </ul>
     <p class="hint">이 결과는 문헌 기준값과 가정값으로 계산한 계획용 추정이며, 문별 실측으로 검증된 값이 아닙니다. 재해대처계획의 피난 계획 검토 자료로 활용할 수 있습니다.</p>`;
 }

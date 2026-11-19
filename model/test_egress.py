@@ -78,6 +78,13 @@ class BehaviourTest(unittest.TestCase):
         self.assertAlmostEqual(narrow.finish_s / wide.finish_s, (2.35 - 0.3) / (1.8 - 0.3), delta=0.05)
         self.assertEqual(net.links[0].width_m, 2.35)  # 원래 입력은 그대로
 
+    def test_door_flow_scenario(self):
+        """문_통과량: 문이 병목이면 퇴장 시간이 통과량에 반비례."""
+        net = Network({"Z": 1000}, [Link("Z", "OUT", 1, 2.35, "문")])
+        base = egress.simulate(net, P, SAME_TIME)
+        slow = egress.simulate(net, P, {**SAME_TIME, "문_통과량": 0.92})
+        self.assertAlmostEqual(slow.finish_s / base.finish_s, 1.3 / 0.92, delta=0.05)
+
     def test_unreachable_zone_is_reported(self):
         net = Network({"A": 10}, [Link("A", "E-1", 1, 2.35, "평지"), Link("E-1", "OUT", 1, 2.35, "문")])
         with self.assertRaises(ValueError):

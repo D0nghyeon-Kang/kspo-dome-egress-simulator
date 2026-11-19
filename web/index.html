@@ -56,6 +56,7 @@
           <label>계단 보행 속도 <input type="number" id="speed-stair" step="0.1" min="0.1"> m/초</label>
           <label>문 양옆 빼는 폭 <input type="number" id="boundary" step="0.05" min="0"> m</label>
           <label>외부 문 폭 <input type="number" id="door-width" step="0.05" min="0.5"> m <span class="hint">(확인 전 가정값: 2.35m)</span></label>
+          <label>문 통과량 <select id="door-flow"><option value="">기준 1.3 (SFPE·IMO 최대)</option><option value="0.92">느림 0.92 (경기장 관찰 평균)</option></select> 명/초/m</label>
         </details>
 
         <button type="submit" class="primary">계산하기</button>

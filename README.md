@@ -50,7 +50,8 @@ python3 -m unittest model/test_egress.py -v      # 손계산 시험 T1~T4
   - 구역 → 출입구·계단 배정은 이승원 판독표(`data/raw/data_inputs_v2/zone_exit_links.csv`, 좌석배치도 각도 기준 추정)를 씁니다.
   - 아직 **가정값**: 외부 문 폭 2.35m(실명표 '2,350'이 문 폭인지 미확인), 출입구·계단 폭 2.4m, 복도 길이·폭, 장애인석·BOX 배정. 자세한 내용은 `model/make_real.py` 맨 위.
   - 대표 시나리오 전원 퇴장(문 폭 2.35 / 2.0 / 1.8m): S0 14.7 / 17.2 / 19.2분, S1 16.8 / 19.4 / 21.8분, S2 15.8 / 18.1 / 19.9분
-  - 기준값 근거: `data/raw/data_inputs_v2/reference_values.csv`(SFPE·IMO·Green Guide·도시철도 설계 지침 대조)
+  - 기준값 근거: `data/raw/data_inputs_v2/reference_values.csv`(SFPE·IMO·Green Guide·도시철도 설계 지침 대조), `data/raw/movement_v1/`(느림·기준·빠름 근거표)
+  - 문 통과량: 기준 1.3(SFPE·IMO 최대), 느림 0.92(경기장 관찰 평균) → 시나리오 `Q092`, 웹 입력 "문 통과량". S0 기준 14.7분 → 느림 19.8분
 
 ## 웹 화면 (뼈대)
 

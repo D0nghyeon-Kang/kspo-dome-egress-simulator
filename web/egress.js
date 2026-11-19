@@ -112,6 +112,10 @@ export function simulate(net, params, scenario = {}, maxHours = 6) {
     const w = Number(scenario["문_폭_m"]);
     net = { zones: net.zones, links: net.links.map((l) => (l.kind === "문" ? { ...l, width_m: w } : l)) };
   }
+  if (scenario["문_통과량"] != null) {
+    // 문 통과량(명/초/m) 민감도: 0.92 경기장 관찰 평균 ~ 1.3 SFPE·IMO 최대
+    params = { ...params, specific_flow: { ...params.specific_flow, 문: Number(scenario["문_통과량"]) } };
+  }
   const dt = Number(params.dt_s);
   const closed = new Set(scenario["닫는_문"] ?? []);
   const zoneDelay = scenario["구역_출발_지연_분"] ?? {};
