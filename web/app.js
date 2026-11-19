@@ -253,7 +253,9 @@ function renderOutside() {
   $("outside-legend").innerHTML = flow.rows.map((r, k) => `<span style="color:${DEST_COLORS[k % DEST_COLORS.length]}">━</span> ${r.id}`).join(" &nbsp; ");
   $("outside-table").tBodies[0].innerHTML = flow.rows
     .map((r) => {
-      const cars = r.perCar ? ` <small>(차량 약 ${Math.round(r.total / r.perCar).toLocaleString()}대)</small>` : "";
+      const cars = r.perCar
+        ? ` <small>(차량 약 ${Math.round(r.total / r.perCar).toLocaleString()}대${r.capPerMin ? `, 출구 ${r.capPerMin}대/분 · 최대 대기 ${r.maxQueueCars.toLocaleString()}대` : ""})</small>`
+        : "";
       const peakCars = r.perCar ? ` <small>(약 ${Math.round(r.peak / r.perCar).toLocaleString()}대)</small>` : "";
       return `<tr><td>${r.id}</td><td>${Math.round(r.total).toLocaleString()}명${cars}</td><td>${r.first ?? "-"}~${r.last ?? "-"}분</td><td>${r.peakFrom}~${r.peakFrom + flow.binMin}분</td><td>${Math.round(r.peak).toLocaleString()}명${peakCars}</td></tr>`;
     })

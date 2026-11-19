@@ -1,6 +1,6 @@
 // 공연장 밖 연결: 외부 문을 나간 사람이 역·주차장·버스로 언제 얼마나 도착하는지 계산합니다.
 // 목적지별 비율과 도보 시간은 data/<id>/outside.json의 가정값이며, 화면에서 바꿀 수 있습니다.
-// 지하철 승차 비교(데이터 입력값)와 출차 분석(데이터 분석)이 나오면 그 값으로 바꿉니다.
+// 주차장은 출구 처리량(대/분)만큼만 차가 빠져나가는 대기 줄로 계산합니다(2025년 공연일 출차 실측의 10분 최대값 기준).
 
 /**
  * @param {object} res      simulate() 결과 (doorOutByStep, dt 필요)
@@ -20,16 +20,37 @@ export function outsideFlow(res, dests, binMin = 5) {
   const totalShare = dests.reduce((s, d) => s + Math.max(0, Number(d.비율) || 0), 0) || 1;
   const maxWalk = Math.max(0, ...dests.map((d) => Number(d.도보_분) || 0));
   const nBins = Math.ceil((outStep.length * dt) / 60 / binMin + maxWalk / binMin) + 1;
-  const bins = Array.from({ length: nBins }, (_, i) => i * binMin);
 
   const rows = dests.map((d) => {
     const share = Math.max(0, Number(d.비율) || 0) / totalShare;
     const walkS = (Number(d.도보_분) || 0) * 60;
-    const series = new Array(nBins).fill(0);
+    const perCar = d.차량당_인원 ? Number(d.차량당_인원) : null;
+    const capPerMin = d.출구_처리량_대_분 ? Number(d.출구_처리량_대_분) : null;
+    // 1분 단위 도착 인원
+    const arrive = [];
     outStep.forEach((v, i) => {
       if (!v) return;
-      const arriveMin = ((i + 1) * dt + walkS) / 60;
-      series[Math.min(nBins - 1, Math.floor(arriveMin / binMin))] += v * share;
+      const m = Math.floor(((i + 1) * dt + walkS) / 60);
+      arrive[m] = (arrive[m] ?? 0) + v * share;
+    });
+    // 주차장: 차가 출구 처리량(대/분)만큼만 빠져나감 → 대기 줄
+    let leave = arrive;
+    let maxQueueCars = 0;
+    if (perCar && capPerMin) {
+      leave = [];
+      let q = 0;
+      for (let m = 0; m < arrive.length || q > 1e-6; m++) {
+        q += (arrive[m] ?? 0) / perCar;
+        const out = Math.min(q, capPerMin);
+        q -= out;
+        leave[m] = out * perCar;
+        maxQueueCars = Math.max(maxQueueCars, q);
+      }
+    }
+    const nB = Math.max(nBins, Math.ceil(leave.length / binMin) + 1);
+    const series = new Array(nB).fill(0);
+    leave.forEach((v, m) => {
+      if (v) series[Math.floor(m / binMin)] += v;
     });
     const total = series.reduce((s, v) => s + v, 0);
     let peakI = 0;
@@ -43,14 +64,21 @@ export function outsideFlow(res, dests, binMin = 5) {
       종류: d.종류 ?? "",
       share,
       walkMin: Number(d.도보_분) || 0,
-      perCar: d.차량당_인원 ? Number(d.차량당_인원) : null,
+      perCar,
+      capPerMin,
+      maxQueueCars: Math.round(maxQueueCars),
       series,
       total,
       peak: series[peakI],
-      peakFrom: bins[peakI],
-      first: firstI >= 0 ? bins[firstI] : null,
-      last: firstI >= 0 ? bins[lastI] + binMin : null,
+      peakFrom: peakI * binMin,
+      first: firstI >= 0 ? firstI * binMin : null,
+      last: firstI >= 0 ? lastI * binMin + binMin : null,
     };
   });
-  return { binMin, bins, rows };
+  const len = Math.max(...rows.map((r) => r.series.length));
+  rows.forEach((r) => {
+    while (r.series.length < len) r.series.push(0);
+  });
+  const binsAll = Array.from({ length: len }, (_, i) => i * binMin);
+  return { binMin, bins: binsAll, rows };
 }
