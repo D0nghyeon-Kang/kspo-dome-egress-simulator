@@ -12,6 +12,7 @@
 - 초과 출차 = 급증 구간 출차 − b × 칸 수
 - 시작 후 초과 출차의 50%·90%가 나간 시각(분), 10분 최대 출차, 차량 비율(초과 출차 × 차량당 인원 ÷ 최대 관람객 수)
 
+교차 확인: 정의석 '02_공연일별_출차시각.csv'(76일)와 겹치는 73일에서 급증 시작 시각이 72일 10분 이내로 같음(중앙값 차이 0분).
 주의: 같은 날 올림픽공원의 다른 공연장 행사도 섞일 수 있고, 최대 관람객 수는 어림값이 많습니다.
 실행: python3 validation/parking_surges.py <분 단위 집계 CSV> [--ppc 2.5]
 """
@@ -54,6 +55,10 @@ def surges(exits_csv: Path, ppc: float) -> pd.DataFrame:
         while end_i < len(s) - 1 and s.iloc[end_i + 1] > hi:
             end_i += 1
         end_i += 1
+        if start_i == 0:
+            # 19:00 창 시작부터 이미 늘어나 있음 → 급증이 언제 시작됐는지 알 수 없음 (정의석 표의 '급증 시작 미확인'과 같은 판정)
+            rows.append({"날짜": d["날짜"], "요일": d["요일"], "비고": "급증 시작 미확인"})
+            continue
         win = s.iloc[start_i:end_i]
         excess = (win - b).clip(lower=0)
         cum = excess.cumsum() / excess.sum()
