@@ -65,14 +65,27 @@ def estimate_end(points, window_min: int = 15) -> datetime:
     return points[i][0]
 
 
+def smooth(points):
+    """가운데 값에 3점 중앙값 필터: 한 번 튀는 값(예: 갑자기 2,000명 줄었다 다시 오르는 칸)을 누름."""
+    mids = [p[3] for p in points]
+    out = []
+    for i, p in enumerate(points):
+        w = sorted(mids[max(0, i - 1): i + 2])
+        out.append((p[0], p[1], p[2], w[len(w) // 2]))
+    return out
+
+
 def observed_curve(points, end: datetime, horizon_min: int):
-    """종료 후 분 → 빠진 비율. 기준은 종료 시각 직전 값, 바닥은 종료 후 horizon 안의 최저값."""
+    """종료 후 분 → 빠진 비율. 기준은 종료 시각 직전 값, 바닥은 종료 60분 뒤~horizon 구간의 중앙값
+    (없으면 종료 후 최저값). 튀는 값은 3점 중앙값으로 누름."""
+    points = smooth(points)
     before = [p for p in points if p[0] <= end]
     after = [p for p in points if end <= p[0] <= end + timedelta(minutes=horizon_min)]
     if not before or len(after) < 2:
         raise ValueError("종료 시각 앞뒤의 실측 데이터가 부족합니다. --end와 수집 구간을 확인하세요.")
     base = before[-1][3]
-    floor = min(p[3] for p in after)
+    tail = sorted(p[3] for p in after if p[0] >= end + timedelta(minutes=60))
+    floor = tail[len(tail) // 2] if len(tail) >= 3 else min(p[3] for p in after)
     drop = base - floor
     curve = []
     for t, _, _, mid in after:
