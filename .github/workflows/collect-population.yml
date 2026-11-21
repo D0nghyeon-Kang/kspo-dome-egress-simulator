@@ -16,9 +16,9 @@ on:
   workflow_dispatch:
     inputs:
       minutes:
-        description: "시험 수집 시간(분). 비우면 공연 시간표대로 동작"
+        description: "시험 수집 시간(분). 비우면 공연 시간표(schedule.json)대로 동작"
         required: false
-        default: "10"
+        default: ""
 
 permissions:
   contents: write
