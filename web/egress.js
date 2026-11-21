@@ -112,6 +112,17 @@ export function simulate(net, params, scenario = {}, maxHours = 6) {
     const w = Number(scenario["문_폭_m"]);
     net = { zones: net.zones, links: net.links.map((l) => (l.kind === "문" ? { ...l, width_m: w } : l)) };
   }
+  if ((scenario["제외_구역"]?.length ?? 0) > 0 || scenario["관객_수"]) {
+    // 공연별 판매 구역: 구역ID 'Z2-S16-P2-C05'의 둘째 칸이 제외 목록이면 0명, 관객_수가 있으면 남은 좌석에 비례 배분
+    const excl = new Set(scenario["제외_구역"] ?? []);
+    let zones = Object.fromEntries(Object.entries(net.zones).map(([z, n]) => [z, excl.has(z.split("-")[1]) ? 0 : n]));
+    if (scenario["관객_수"]) {
+      const tot = Object.values(zones).reduce((a, b) => a + b, 0);
+      const k = tot ? Number(scenario["관객_수"]) / tot : 0;
+      zones = Object.fromEntries(Object.entries(zones).map(([z, n]) => [z, n * k]));
+    }
+    net = { zones, links: net.links };
+  }
   if (scenario["문_통과량"] != null) {
     // 문 통과량(명/초/m) 민감도: 0.92 경기장 관찰 평균 ~ 1.3 SFPE·IMO 최대
     params = { ...params, specific_flow: { ...params.specific_flow, 문: Number(scenario["문_통과량"]) } };

@@ -178,6 +178,15 @@ def simulate(net: Network, params: dict, scenario: dict | None = None, max_hours
         # 확인 안 된 외부 문 폭을 바꿔 보는 민감도 시나리오: 종류가 '문'인 선의 폭을 모두 이 값으로
         w = float(scenario["문_폭_m"])
         net = Network(net.zones, [Link(l.a, l.b, l.length_m, w, l.kind) if l.kind == "문" else l for l in net.links])
+    if scenario.get("제외_구역") or scenario.get("관객_수"):
+        # 공연별 판매 구역: 구역ID 'Z2-S16-P2-C05'의 둘째 칸(S16)이 제외 목록이면 0명, 관객_수가 있으면 남은 좌석에 비례 배분
+        excl = set(scenario.get("제외_구역", []))
+        zones = {z: (0.0 if z.split("-")[1] in excl else n) for z, n in net.zones.items()}
+        if scenario.get("관객_수"):
+            tot = sum(zones.values())
+            k = float(scenario["관객_수"]) / tot if tot else 0.0
+            zones = {z: n * k for z, n in zones.items()}
+        net = Network(zones, net.links)
     if "문_통과량" in scenario:
         # 문 통과량(명/초/m) 민감도: 0.92 경기장 관찰 평균 ~ 1.3 SFPE·IMO 최대
         params = {**params, "specific_flow": {**params["specific_flow"], "문": float(scenario["문_통과량"])}}
