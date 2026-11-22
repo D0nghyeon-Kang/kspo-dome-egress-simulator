@@ -215,3 +215,17 @@ footer { color: var(--muted); font-size: 12px; padding: 12px 32px 24px; }
   .a4 { box-shadow: none; width: 210mm; height: 297mm; margin: 0; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* 평면도 위 문 칩 (그림 픽셀 단위라 글자가 큼) */
+.dchip.big text { font-size: 38px; }
+.dchip.big text.s { font-size: 26px; font-weight: 500; }
+.dchip.big rect { stroke-width: 3; }
+.dchip.big.sel rect { stroke-width: 8; }
+.dchip.big.ok text, .dchip.big.mid text, .dchip.big.bad text { fill: #fff; }
+.lead { stroke: var(--primary); stroke-width: 3; stroke-dasharray: 8 8; opacity: 0.55; }
+.dpt { fill: var(--chip); stroke: var(--primary); stroke-width: 4; }
+.dpt.shut { fill: var(--shut-bg); stroke: var(--shut); }
+.dpt.ok { fill: var(--ok); stroke: #fff; } .dpt.mid { fill: var(--mid); stroke: #fff; } .dpt.bad { fill: var(--bad); stroke: #fff; }
+.gpill rect { fill: var(--chip); }
+.gpill text { text-anchor: middle; font-size: 26px; font-weight: 500; fill: var(--primary); }
+#door-map { max-height: none; }

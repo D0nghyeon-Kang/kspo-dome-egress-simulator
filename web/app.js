@@ -176,67 +176,31 @@ function toggleSection(e) {
 $("seat-map").addEventListener("click", toggleSection);
 $("seat-map").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleSection(e); } });
 
-// 출입문 평면도(도식): 게이트 3곳 방향에 방풍실 문을 묶어서 놓습니다. 각도는 layout.json(도면 좌표).
-function doorPositions(cx, cy, r, spacing) {
-  const gates = Object.entries(state.layout?.gates ?? {});
-  const doors = doorIds();
-  const angle = (d, i) => ((state.layout?.doors?.[d] ?? (i / doors.length) * 360) * Math.PI) / 180;
-  const groups = new Map();
-  doors.forEach((d, i) => {
-    const a = angle(d, i);
-    let best = null;
-    for (const [g, deg] of gates) {
-      const diff = Math.abs(((a * 180) / Math.PI - deg + 540) % 360 - 180);
-      if (!best || diff < best[1]) best = [g, diff];
-    }
-    const key = best?.[0] ?? d;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push([d, a]);
-  });
-  const pos = {}, gatePos = {};
-  for (const [g, list] of groups) {
-    list.sort((p, q) => ((p[1] + Math.PI) % (2 * Math.PI)) - ((q[1] + Math.PI) % (2 * Math.PI)));
-    const gdeg = state.layout?.gates?.[g];
-    const ga = gdeg !== undefined ? (gdeg * Math.PI) / 180 : list[0][1];
-    const bx = cx + r * Math.sin(ga), by = cy - r * Math.cos(ga);
-    const tx = Math.cos(ga), ty = Math.sin(ga);
-    // 칩이 가로로 놓이면 칩 폭만큼, 세로로 놓이면 칩 높이만큼 띄웁니다.
-    const gap = Math.abs(tx) * spacing + Math.abs(ty) * (spacing * 0.62);
-    list.forEach(([d], i) => {
-      const k = i - (list.length - 1) / 2;
-      pos[d] = [bx + k * gap * tx, by + k * gap * ty];
-    });
-    // 게이트 이름은 북쪽이면 칩 위, 동·서쪽이면 칩 묶음 아래에 둡니다.
-    const half = ((list.length - 1) / 2) * gap;
-    const label = Math.abs(ty) > 0.7
-      ? [bx, by + half + 34]
-      : [bx, by - 22];
-    gatePos[g] = [label[0], label[1], list.map(([d]) => d)];
+// 2층 평면도(정희원 Figma 'PlanImage 2F') 위에 외부 문 칩을 올립니다. 좌표는 그림 픽셀 기준.
+const PLAN = {
+  src: "img/plan2f.png", w: 1560, h: 1440,
+  view: "-280 -110 2120 1550",
+  doors: { "E-1": [247, 644], "E-2": [261, 601], "E-3": [277, 558], "E-4": [664, 229], "E-5": [770, 229], "E-6": [870, 229], "E-7": [1260, 557], "E-8": [1275, 601], "E-9": [1290, 644] },
+  chips: { "E-3": [-150, 480], "E-2": [-150, 600], "E-1": [-150, 720], "E-4": [590, -30], "E-5": [770, -30], "E-6": [950, -30], "E-7": [1710, 480], "E-8": [1710, 600], "E-9": [1710, 720] },
+  gates: [["2-1문 (E-1~3) · 서쪽", -150, 830], ["2-2문 (E-4~6) · 북쪽", 1250, -30], ["2-3문 (E-7~9) · 동쪽", 1710, 830]],
+};
+function planMarkup(chipFor, { sub = false } = {}) {
+  const W = 150, H = sub ? 104 : 72;
+  let svg = `<image href="${PLAN.src}" x="0" y="0" width="${PLAN.w}" height="${PLAN.h}" preserveAspectRatio="xMidYMid meet" opacity="0.9"/>`;
+  for (const [label, x, y] of PLAN.gates) svg += `<g class="gpill"><rect x="${x - 170}" y="${y - 26}" width="340" height="52" rx="26"/><text x="${x}" y="${y + 11}">${label}</text></g>`;
+  for (const d of doorIds()) {
+    const c = PLAN.chips[d], p = PLAN.doors[d];
+    if (!c || !p) continue;
+    const { cls, text } = chipFor(d);
+    svg += `<line class="lead" x1="${c[0]}" y1="${c[1]}" x2="${p[0]}" y2="${p[1]}"/><circle class="dpt ${cls}" cx="${p[0]}" cy="${p[1]}" r="12"/>`;
+    svg += `<g class="dchip big ${cls}" data-door="${d}" tabindex="0" role="button"><rect x="${c[0] - W / 2}" y="${c[1] - H / 2}" width="${W}" height="${H}" rx="16"/><text x="${c[0]}" y="${c[1] + (sub ? -6 : 13)}">${d}</text>${sub ? `<text class="s" x="${c[0]}" y="${c[1] + 34}">${text}</text>` : ""}</g>`;
   }
-  return { pos, gatePos };
-}
-
-function domeBase(cx, cy, r) {
-  return `<circle cx="${cx}" cy="${cy}" r="${r}" class="dome-out"/><circle cx="${cx}" cy="${cy}" r="${r * 0.72}" class="dome-mid"/><circle cx="${cx}" cy="${cy}" r="${r * 0.45}" class="dome-in"/><text x="${cx}" y="${cy + 4}" class="dome-t">KSPO DOME</text>`;
-}
-
-function doorChip(d, x, y, cls, sub = "") {
-  const h = sub ? 30 : 20;
-  return `<g class="dchip ${cls}" data-door="${d}" tabindex="0" role="button"><rect x="${x - 21}" y="${y - h / 2}" width="42" height="${h}" rx="5"/><text x="${x}" y="${y + (sub ? -2 : 4)}">${d}</text>${sub ? `<text class="s" x="${x}" y="${y + 10}">${sub}</text>` : ""}</g>`;
-}
-
-function gateLabels(gatePos) {
-  return Object.entries(gatePos)
-    .map(([g, [x, y, ds]]) => `<text x="${x}" y="${y}" class="gate-t">${g} (${ds[0]}~${ds[ds.length - 1].replace(/^E-/, "")})</text>`)
-    .join("");
+  return svg;
 }
 
 function drawDoorPicker() {
-  const cx = 180, cy = 165, r = 118;
-  const { pos, gatePos } = doorPositions(cx, cy, r, 48);
-  let svg = domeBase(cx, cy, r - 18) + gateLabels(gatePos);
-  for (const [d, [x, y]] of Object.entries(pos)) svg += doorChip(d, x, y, state.closed.has(d) ? "shut" : "open");
-  $("door-map").innerHTML = svg;
+  $("door-map").setAttribute("viewBox", PLAN.view);
+  $("door-map").innerHTML = planMarkup((d) => ({ cls: state.closed.has(d) ? "shut" : "open" }));
 }
 function toggleDoor(e) {
   const g = e.target.closest("[data-door]");
@@ -373,15 +337,11 @@ function renderResult() {
 
 function drawPlan() {
   const r = state.last, closed = new Set(r.sc["닫는_문"] ?? []);
-  const cx = 260, cy = 195, rad = 140;
-  const { pos, gatePos } = doorPositions(cx, cy, rad, 50);
-  let svg = domeBase(cx, cy, rad - 22) + gateLabels(gatePos);
-  for (const [d, [x, y]] of Object.entries(pos)) {
-    const w = r.res.maxWait[`${d}→${OUT}`] ?? 0;
-    const cls = (closed.has(d) ? "shut" : level(w)) + (d === state.selDoor ? " sel" : "");
-    svg += doorChip(d, x, y, cls, closed.has(d) ? "폐쇄" : num(r.res.doorCounts[d] ?? 0));
-  }
-  $("plan").innerHTML = svg;
+  $("plan").setAttribute("viewBox", PLAN.view);
+  $("plan").innerHTML = planMarkup((d) => ({
+    cls: (closed.has(d) ? "shut" : level(r.res.maxWait[`${d}→${OUT}`] ?? 0)) + (d === state.selDoor ? " sel" : ""),
+    text: closed.has(d) ? "폐쇄" : `${num(r.res.doorCounts[d] ?? 0)}명`,
+  }), { sub: true });
 }
 function pickDoor(e) {
   const g = e.target.closest("[data-door]");
@@ -506,11 +466,8 @@ $("compare").addEventListener("click", (e) => {
 
 function miniPlan(r) {
   const closed = new Set(r.sc["닫는_문"] ?? []);
-  const cx = 150, cy = 120, rad = 92;
-  const { pos } = doorPositions(cx, cy, rad, 46);
-  let svg = `<svg viewBox="0 0 300 240" class="mini-plan" role="img" aria-label="${r.name} 문별 혼잡">` + domeBase(cx, cy, rad - 18);
-  for (const [d, [x, y]] of Object.entries(pos)) svg += doorChip(d, x, y, closed.has(d) ? "shut" : level(r.res.maxWait[`${d}→${OUT}`] ?? 0));
-  return svg + "</svg>";
+  return `<svg viewBox="${PLAN.view}" class="mini-plan" role="img" aria-label="${esc(r.name)} 문별 혼잡">` +
+    planMarkup((d) => ({ cls: closed.has(d) ? "shut" : level(r.res.maxWait[`${d}→${OUT}`] ?? 0) })) + "</svg>";
 }
 
 function renderAB() {
