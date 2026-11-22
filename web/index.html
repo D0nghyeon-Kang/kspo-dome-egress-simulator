@@ -7,115 +7,218 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <h1>KSPO DOME 공연 퇴장 안전 시뮬레이터</h1>
-    <p class="sub">공연이 끝난 뒤 관객이 어느 출구로 언제 빠져나가는지 계산합니다. <span id="data-badge" class="badge">임시 데이터</span></p>
-    <nav>
-      <button data-tab="input" class="active">① 공연 조건</button>
-      <button data-tab="result">② 병목 결과</button>
-      <button data-tab="compare">③ 시나리오 비교</button>
-      <button data-tab="outside">④ 공연장 밖</button>
-      <button data-tab="report">⑤ 보고서</button>
+  <div class="app">
+    <header class="topbar">
+      <h1>KSPO DOME 공연 퇴장 안전 시뮬레이터</h1>
+      <span id="data-badge" class="badge">임시 데이터</span>
+    </header>
+    <nav class="steps">
+      <button data-tab="input" class="active"><i>1</i>공연 조건</button>
+      <button data-tab="result"><i>2</i>병목 결과</button>
+      <button data-tab="compare"><i>3</i>시나리오 비교</button>
+      <button data-tab="report"><i>4</i>보고서</button>
     </nav>
-  </header>
 
-  <main>
-    <!-- ① 공연 조건 입력 -->
-    <section id="tab-input" class="tab active">
-      <form id="form">
-        <fieldset>
-          <legend>데이터</legend>
-          <label>공연장 데이터 <select id="dataset"></select></label>
-          <p class="hint" id="dataset-note"></p>
-        </fieldset>
+    <main>
+      <!-- ① 공연 조건 -->
+      <section id="tab-input" class="tab active">
+        <div class="page-head">
+          <div><h2>① 공연 조건 설정</h2><p class="sub">아래의 조건을 설정하고 시뮬레이션을 실행하세요.</p></div>
+        </div>
+        <form id="form">
+          <div class="grid3">
+            <div class="card">
+              <h3>1. 판매 구역</h3>
+              <p class="sub">판매한 구역을 고르세요. 기본은 전체 판매입니다.</p>
+              <p class="big"><b id="sold-count">52</b> / <span id="zone-count">52</span>구역</p>
+              <label class="field">공연 배치 불러오기
+                <select id="preset"></select>
+              </label>
+              <div class="row-box">
+                <span class="pill muted" title="플로어 인원·동선은 기관 확인 중이라 아직 계산에 넣지 않습니다">플로어 (1층) · 확인 중</span>
+                <input type="number" id="audience" min="0" step="100" placeholder="실제 관객 수 (선택)">
+              </div>
+              <p class="hint">관객 수를 넣으면 판매 구역 좌석에 비례해 나눕니다. 비우면 판매 구역 좌석 수 전체.</p>
+              <button type="button" id="toggle-seatmap" class="ghost">구역 선택 열기 ▾</button>
+            </div>
 
-        <fieldset>
-          <legend>출발</legend>
-          <label>공연 종료 후 출발이 퍼지는 시간
-            <input type="number" id="pre0" min="0" step="1" value="0"> ~
-            <input type="number" id="pre1" min="0" step="1" value="10"> 분</label>
-          <label>3층 출발 지연 <input type="number" id="floor-delay" min="0" step="1" value="0"> 분 <span class="hint">(시차 퇴장: 2층 먼저)</span></label>
-        </fieldset>
+            <div class="card">
+              <h3>2. 출입문 폐쇄</h3>
+              <p class="sub">닫을 문이 있으면 평면도의 문 번호를 눌러 폐쇄하세요. 기본은 전체 개방입니다.</p>
+              <svg id="door-map" viewBox="0 0 360 320" role="group" aria-label="출입문 선택 평면도"></svg>
+              <p class="legend"><i class="sw open"></i>개방 <i class="sw shut"></i>폐쇄</p>
+            </div>
 
-        <fieldset>
-          <legend>닫을 외부 문</legend>
-          <div id="doors" class="chips"></div>
-        </fieldset>
+            <div class="card">
+              <h3>3. 퇴장 시차</h3>
+              <p class="sub">공연이 끝난 뒤 몇 분 뒤에 퇴장을 시작하는지 입력하세요.</p>
+              <p class="lbl">2층 객석 (S01~S22 · 장애인석)</p>
+              <p class="inline">종료 후 <input type="number" id="delay2" min="0" step="1" value="0"> 분 뒤 퇴장 시작</p>
+              <p class="lbl">3층 객석 (S23~S52 · BOX)</p>
+              <p class="inline">종료 후 <input type="number" id="delay3" min="0" step="1" value="0"> 분 뒤 퇴장 시작</p>
+              <p class="hint">기본: 종료 후 <span id="pre-range">0~10</span>분에 고르게 출발(실측 보정 예정). 시차를 넣으면 그만큼 출발이 늦어집니다.</p>
+            </div>
+          </div>
 
-        <fieldset>
-          <legend>판매한 구역 <span class="hint">(체크 해제 = 무대 뒤 등 판매하지 않은 구역, 0명)</span></legend>
-          <div id="zones" class="chips"></div>
-          <p class="hint">관객 수 합계: <b id="total-people">-</b>명</p>
-        </fieldset>
+          <div class="card" id="seatmap-card" hidden>
+            <div class="card-head">
+              <h3>좌석배치도</h3>
+              <div class="seg" id="floor-filter">
+                <button type="button" data-f="all" class="on">전체</button>
+                <button type="button" data-f="2">2층</button>
+                <button type="button" data-f="3">3층</button>
+              </div>
+            </div>
+            <div class="card-head">
+              <p class="sub">구역을 클릭하면 판매 구역으로 선택·해제됩니다.</p>
+              <div><button type="button" class="ghost sm" id="sel-all">전체 선택</button> <button type="button" class="ghost sm" id="sel-none">전체 해제</button></div>
+            </div>
+            <svg id="seat-map" viewBox="0 0 640 520" role="group" aria-label="좌석 배치도"></svg>
+            <p class="legend"><i class="sw sold"></i>판매 구역 <i class="sw unsold"></i>미판매 구역 <i class="sw floorc"></i>플로어(확인 중)</p>
+            <p class="hint">좌석 수는 좌석배치도 기준 14,151석(2층 S01~S22 + 장애인석 82, 3층 S23~S52 + BOX 121)입니다.</p>
+          </div>
 
-        <details>
-          <summary>기준값 (설계서 4장)</summary>
-          <label>문·평지 통과 속도 <input type="number" id="flow-flat" step="0.1" min="0.1"> 명/초/m</label>
-          <label>계단 통과 속도 <input type="number" id="flow-stair" step="0.1" min="0.1"> 명/초/m</label>
-          <label>평지 보행 속도 <input type="number" id="speed-flat" step="0.1" min="0.1"> m/초</label>
-          <label>계단 보행 속도 <input type="number" id="speed-stair" step="0.1" min="0.1"> m/초</label>
-          <label>문 양옆 빼는 폭 <input type="number" id="boundary" step="0.05" min="0"> m</label>
-          <label>외부 문 폭 <input type="number" id="door-width" step="0.05" min="0.5"> m <span class="hint">(확인 전 가정값: 2.35m)</span></label>
-          <label>문 통과량 <select id="door-flow"><option value="">기준 1.3 (SFPE·IMO 최대)</option><option value="0.92">느림 0.92 (경기장 관찰 평균)</option></select> 명/초/m</label>
-        </details>
+          <details class="card">
+            <summary>기준값·데이터 (설계서 4장)</summary>
+            <div class="grid2">
+              <label class="field">공연장 데이터 <select id="dataset"></select></label>
+              <p class="hint" id="dataset-note"></p>
+              <label class="field">출발이 퍼지는 시간 (분)
+                <span class="inline"><input type="number" id="pre0" min="0" step="1"> ~ <input type="number" id="pre1" min="0" step="1"></span></label>
+              <label class="field">외부 문 폭 (m) <input type="number" id="door-width" step="0.05" min="0.5"></label>
+              <label class="field">문 통과 속도 (명/초/m)
+                <select id="door-flow"><option value="">기준 1.3 (SFPE·IMO 최대)</option><option value="0.92">느림 0.92 (경기장 관찰 평균)</option></select></label>
+              <label class="field">평지 통과 속도 (명/초/m) <input type="number" id="flow-flat" step="0.1" min="0.1"></label>
+              <label class="field">계단 통과 속도 (명/초/m) <input type="number" id="flow-stair" step="0.1" min="0.1"></label>
+              <label class="field">평지 보행 속도 (m/초) <input type="number" id="speed-flat" step="0.1" min="0.1"></label>
+              <label class="field">계단 보행 속도 (m/초) <input type="number" id="speed-stair" step="0.1" min="0.1"></label>
+              <label class="field">문 양옆 빼는 폭 (m) <input type="number" id="boundary" step="0.05" min="0"></label>
+            </div>
+          </details>
 
-        <button type="submit" class="primary">계산하기</button>
-        <p id="error" class="error"></p>
-      </form>
-    </section>
+          <div class="card summary-bar">
+            <b class="sb-title">설정 요약</b>
+            <div><span>전체 관객 수</span><b id="s-people">-</b></div>
+            <div><span>판매 구역 수</span><b id="s-zones">-</b></div>
+            <div><span>폐쇄 문</span><b id="s-doors">없음</b></div>
+            <div><span>퇴장 시차</span><b id="s-delay">-</b></div>
+            <button type="submit" class="primary">시뮬레이션 실행 →</button>
+          </div>
+          <p id="error" class="error"></p>
+        </form>
+      </section>
 
-    <!-- ② 병목 결과 -->
-    <section id="tab-result" class="tab">
-      <div class="cards">
-        <div class="card"><span>전원 퇴장</span><b id="r-finish">-</b></div>
-        <div class="card"><span>90% 퇴장</span><b id="r-t90">-</b></div>
-        <div class="card"><span>관객 수</span><b id="r-total">-</b></div>
-        <div class="card"><span>가장 긴 대기</span><b id="r-maxwait">-</b></div>
-      </div>
-      <div class="two">
-        <figure>
-          <figcaption>외부 문별 혼잡 (도식 · 평면도 위치는 디자인 반영 예정)</figcaption>
-          <svg id="plan" viewBox="0 0 400 400" role="img" aria-label="외부 문별 혼잡 도식"></svg>
-          <p class="legend"><i class="ok"></i>대기 30초 미만 <i class="mid"></i>2분 미만 <i class="bad"></i>2분 이상</p>
-        </figure>
-        <figure>
-          <figcaption>밖으로 나간 누적 인원</figcaption>
-          <svg id="curve" viewBox="0 0 400 260" role="img" aria-label="누적 퇴장 인원 그래프"></svg>
-        </figure>
-      </div>
-      <h3>병목 상위 5곳</h3>
-      <table id="bottlenecks"><thead><tr><th>위치</th><th>최대 대기</th><th>최대 줄 인원</th></tr></thead><tbody></tbody></table>
-      <h3>외부 문별 나간 인원</h3>
-      <table id="doorcounts"><thead><tr><th>문</th><th>인원</th><th>비율</th></tr></thead><tbody></tbody></table>
-    </section>
+      <!-- ② 병목 결과 -->
+      <section id="tab-result" class="tab">
+        <div class="page-head">
+          <div><h2>② 병목 결과</h2><p class="sub">공연이 끝난 뒤 관객이 어느 출구로 언제 빠져나가는지 계산합니다.</p></div>
+          <div class="cond-strip" id="cond-strip"></div>
+        </div>
+        <div class="grid4" id="kpis"></div>
+        <div class="grid-main">
+          <div class="card">
+            <h3>병목 지도</h3>
+            <p class="legend"><i class="sw ok"></i>원활 · 30초 미만 <i class="sw mid"></i>주의 · 30초~2분 미만 <i class="sw bad"></i>혼잡 · 2분 이상 <i class="sw shut"></i>폐쇄</p>
+            <svg id="plan" viewBox="0 0 520 400" role="img" aria-label="외부 문별 혼잡 지도"></svg>
+            <p class="hint">문을 누르면 오른쪽에 상세 정보가 나옵니다.</p>
+          </div>
+          <div class="stack">
+            <div class="card">
+              <h3>누적 퇴장 곡선</h3>
+              <p class="sub">시간에 따라 전체 관객 중 퇴장한 비율</p>
+              <svg id="curve" viewBox="0 0 400 220" role="img" aria-label="누적 퇴장 곡선"></svg>
+            </div>
+            <div class="card">
+              <h3>병목 상위 5곳</h3>
+              <table id="bottlenecks" class="tbl"><thead><tr><th>순위</th><th>출입구·구간</th><th>최대 대기</th><th>최대 줄</th></tr></thead><tbody></tbody></table>
+            </div>
+            <div class="card">
+              <h3 id="door-detail-title">출입구 상세 정보</h3>
+              <div class="grid3 mini" id="door-detail"></div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>외부 문별 퇴장 인원</h3>
+          <p class="sub">E-1~E-9 문별 퇴장한 인원과 전체 대비 비율</p>
+          <div id="door-bars" class="bars"></div>
+        </div>
 
-    <!-- ③ 시나리오 비교 -->
-    <section id="tab-compare" class="tab">
-      <p class="hint">대표 시나리오 3개와 지금 입력한 조건을 같은 기준값으로 계산합니다. 외부 문 폭은 아직 확인되지 않아 여러 폭으로 각각 계산한 전원 퇴장 시간을 함께 보여 줍니다.</p>
-      <table id="compare"><thead></thead><tbody></tbody></table>
-      <p class="hint" id="compare-note"></p>
-    </section>
+        <div class="card">
+          <h3>공연장 밖 — 역·주차장 도착</h3>
+          <p class="sub">외부 문을 나간 관객이 언제 얼마나 도착하는지 계산합니다. 역별 비율은 2025년 대형 공연일 지하철 승차, 차량 비율과 주차장 출구 처리량(26대/분)은 2025년 공연일 출차 기록에서 구했습니다. 도보 시간은 가정값이며 표에서 바꿀 수 있습니다.</p>
+          <div class="grid-outside">
+            <table id="dest-inputs" class="tbl"><thead><tr><th>목적지</th><th>비율(%)</th><th>도보(분)</th></tr></thead><tbody></tbody></table>
+            <figure>
+              <figcaption id="outside-caption">5분마다 목적지에 도착하는 인원</figcaption>
+              <svg id="outside-chart" viewBox="0 0 640 260" role="img" aria-label="목적지별 도착 인원 그래프"></svg>
+              <p class="legend" id="outside-legend"></p>
+            </figure>
+          </div>
+          <table id="outside-table" class="tbl"><thead><tr><th>목적지</th><th>도착 인원</th><th>도착 시간대</th><th>가장 붐비는 5분</th><th>그 5분 동안 도착</th></tr></thead><tbody></tbody></table>
+        </div>
 
-    <!-- ④ 공연장 밖 -->
-    <section id="tab-outside" class="tab">
-      <p class="hint">외부 문을 나간 관객이 역·주차장·버스 쪽에 언제 얼마나 도착하는지 계산합니다. 역별 비율은 2025년 대형 공연일 지하철 승차, 차량 비율과 주차장 출구 처리량(26대/분)은 2025년 공연일 출차 기록에서 구했습니다. 도보 시간은 가정값이며 아래 표에서 바꿀 수 있습니다. 주차장 줄은 '주차장을 빠져나간 인원' 기준입니다.</p>
-      <table id="dest-inputs"><thead><tr><th>목적지</th><th>비율(%)</th><th>도보(분)</th></tr></thead><tbody></tbody></table>
-      <figure>
-        <figcaption id="outside-caption">5분마다 목적지에 도착하는 인원</figcaption>
-        <svg id="outside-chart" viewBox="0 0 640 280" role="img" aria-label="목적지별 도착 인원 그래프"></svg>
-        <p class="legend" id="outside-legend"></p>
-      </figure>
-      <table id="outside-table"><thead><tr><th>목적지</th><th>도착 인원</th><th>도착 시간대</th><th>가장 붐비는 5분</th><th>그 5분 동안 도착</th></tr></thead><tbody></tbody></table>
-    </section>
+        <div class="foot-nav">
+          <p class="hint">※ 대기 시간 색상은 시뮬레이션 대기 시간의 상대적 분류이며 실제 안전 위험 기준이 아닙니다.</p>
+          <div><button type="button" class="ghost" data-go="input">← 공연 조건</button> <button type="button" class="primary" data-go="compare">시나리오 비교 →</button></div>
+        </div>
+      </section>
 
-    <!-- ④ 보고서 -->
-    <section id="tab-report" class="tab">
-      <button id="print" type="button">인쇄 / PDF로 저장</button>
-      <article id="report"></article>
-    </section>
-  </main>
+      <!-- ③ 시나리오 비교 -->
+      <section id="tab-compare" class="tab">
+        <div class="page-head">
+          <div><h2>③ 시나리오 비교</h2><p class="sub">공통 예시 시나리오 S0~S3와 방금 설정한 조건을 비교합니다. 표에서 두 개를 골라 아래에서 자세히 비교하세요.</p></div>
+        </div>
+        <div class="card">
+          <h3>시나리오 비교표</h3>
+          <table id="compare" class="tbl"><thead><tr><th>상세 비교</th><th>시나리오</th><th>운영 조건</th><th>전원 퇴장</th><th>90% 퇴장</th><th>최대 대기 시간</th><th>최대 대기 인원</th><th>S0 대비 변화</th></tr></thead><tbody></tbody></table>
+          <p class="hint">행의 A·B 버튼을 눌러 아래 비교 대상을 바꿉니다.</p>
+        </div>
+        <div class="grid-ab">
+          <div class="card" id="ab-a"></div>
+          <div class="card" id="ab-diff"></div>
+          <div class="card" id="ab-b"></div>
+        </div>
+        <div class="card">
+          <h3>결과 범위 — 문 폭·문 통과 속도 (전원 퇴장, 분)</h3>
+          <p class="sub">외부 문 폭(실명표 2,350의 의미 확인 중)과 문 통과 속도(문헌 1.3 / 경기장 관찰 0.92)를 바꿔 같은 시나리오를 다시 계산한 범위입니다.</p>
+          <table id="range" class="tbl"><thead></thead><tbody></tbody></table>
+          <p class="hint" id="range-note">계산 중…</p>
+        </div>
+        <div class="foot-nav">
+          <span></span>
+          <div><button type="button" class="ghost" data-go="result">← 병목 결과</button> <button type="button" class="primary" data-go="report">보고서 →</button></div>
+        </div>
+      </section>
 
-  <footer>한국체육산업개발(주) 공공데이터 활용 경진대회 · 계산 모델 v1 · 실측 보정 전 결과는 참고용입니다.</footer>
+      <!-- ④ 보고서 -->
+      <section id="tab-report" class="tab">
+        <div class="page-head">
+          <div><h2>④ 보고서</h2><p class="sub">선택한 시나리오의 주요 결과와 비교 내용을 A4 한 장으로 정리해 PDF로 내려받습니다.</p></div>
+        </div>
+        <div class="grid-report">
+          <div class="stack">
+            <div class="card">
+              <h3>비교 대상</h3>
+              <label class="field">기준 시나리오 <select id="rep-base"></select></label>
+              <label class="field">비교 시나리오 <select id="rep-cmp"></select></label>
+            </div>
+            <div class="card">
+              <h3>출력</h3>
+              <button type="button" id="print" class="primary wide">A4 PDF 다운로드</button>
+              <p class="hint">인쇄 창에서 'PDF로 저장'을 고르세요.</p>
+              <button type="button" class="ghost wide" data-go="compare">← 시나리오 비교</button>
+            </div>
+          </div>
+          <div class="a4-wrap">
+            <p class="sub center">A4 미리보기 (210 × 297mm)</p>
+            <article id="report" class="a4"></article>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>한국체육산업개발(주) 공공데이터 활용 경진대회 · 계산 모델 v1 · 실측 보정 전 결과는 참고용입니다.</footer>
+  </div>
   <script type="module" src="app.js"></script>
 </body>
 </html>

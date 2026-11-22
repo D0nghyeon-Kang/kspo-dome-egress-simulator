@@ -38,7 +38,8 @@ python3 -m model.egress --data data/processed/real --scenario W180 # 문 폭 1.8
 python3 model/make_sample.py                     # 임시 입력 파일 만들기 (data/processed/sample/)
 python3 -m model.egress --scenario S0            # 기본 시나리오 계산 → results/S0/
 python3 -m model.egress --scenario S1            # 게이트 1곳 폐쇄 (2-1문, 서쪽)
-python3 -m model.egress --scenario S2            # 시차 퇴장 (3층 3분 뒤 출발)
+python3 -m model.egress --scenario S2            # 구역별 시차 퇴장 (2층 먼저, 3층 5분 뒤)
+python3 -m model.egress --scenario S3            # 무대·관객 변화 (로이킴 배치, 약 8,000명)
 python3 -m unittest model/test_egress.py -v      # 손계산 시험 T1~T4
 ```
 
@@ -49,7 +50,7 @@ python3 -m unittest model/test_egress.py -v      # 손계산 시험 T1~T4
 - `data/processed/real/`: **실제 좌석 수 14,151석**(플로어 제외)과 도면 위치. 원본은 `data/raw/seats_exits_v1/`(이승원, 11/18)이며 고치지 않습니다. 모델ID↔원본ID는 `id_map.csv`.
   - 구역 → 출입구·계단 배정은 이승원 판독표(`data/raw/data_inputs_v2/zone_exit_links.csv`, 좌석배치도 각도 기준 추정)를 씁니다.
   - 아직 **가정값**: 외부 문 폭 2.35m(실명표 '2,350'이 문 폭인지 미확인), 출입구·계단 폭 2.4m, 복도 길이·폭, 장애인석·BOX 배정. 자세한 내용은 `model/make_real.py` 맨 위.
-  - 대표 시나리오 전원 퇴장(문 폭 2.35 / 2.0 / 1.8m): S0 14.7 / 17.2 / 19.2분, S1 16.8 / 19.4 / 21.8분, S2 15.8 / 18.1 / 19.9분
+  - 대표 시나리오 전원 퇴장(문 폭 2.35 / 2.0 / 1.8m): S0 14.7 / 17.2 / 19.2분, S1 16.8 / 19.4 / 21.8분, S2(3층 5분 뒤) 17.8 / 18.6 / 20.2분, S3(로이킴 배치) 11.8 / 11.8 / 11.8분
   - 공연별 실제 배치(이승원, `data/raw/show_layout_v1/`): 두 공연 모두 엔드 무대라 무대 뒤 S16~S23·S44~S52 미판매, 로이킴은 S24·S43도 제외. 시나리오 `R1120`(로이킴 약 8,000명), `C1127`(조용필 10,000명 임시). 이때 문 앞 대기는 거의 없고(최대 3~4초) 전원 퇴장 약 12분은 대부분 출발 퍼짐(0~10분 가정)에서 옴 → 실측 보정의 핵심은 출발 시간
   - 기준값 근거: `data/raw/data_inputs_v2/reference_values.csv`(SFPE·IMO·Green Guide·도시철도 설계 지침 대조), `data/raw/movement_v1/`(느림·기준·빠름 근거표)
   - 문 통과량: 기준 1.3(SFPE·IMO 최대), 느림 0.92(경기장 관찰 평균) → 시나리오 `Q092`, 웹 입력 "문 통과량". S0 기준 14.7분 → 느림 19.8분
