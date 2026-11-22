@@ -218,6 +218,7 @@ footer { color: var(--muted); font-size: 12px; padding: 12px 32px 24px; }
 
 /* 평면도 위 문 칩 (그림 픽셀 단위라 글자가 큼) */
 .dchip.big text { font-size: 38px; }
+#door-map .dchip.big rect { stroke-width: 5; }
 .dchip.big text.s { font-size: 26px; font-weight: 500; }
 .dchip.big rect { stroke-width: 3; }
 .dchip.big.sel rect { stroke-width: 8; }

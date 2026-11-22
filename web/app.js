@@ -184,23 +184,38 @@ const PLAN = {
   chips: { "E-3": [-150, 480], "E-2": [-150, 600], "E-1": [-150, 720], "E-4": [590, -30], "E-5": [770, -30], "E-6": [950, -30], "E-7": [1710, 480], "E-8": [1710, 600], "E-9": [1710, 720] },
   gates: [["2-1문 (E-1~3) · 서쪽", -150, 830], ["2-2문 (E-4~6) · 북쪽", 1250, -30], ["2-3문 (E-7~9) · 동쪽", 1710, 830]],
 };
-function planMarkup(chipFor, { sub = false } = {}) {
-  const W = 150, H = sub ? 104 : 72;
+// 문 칩 크기: 기본(병목 지도) · large(출입문 선택 카드처럼 작게 보이는 곳)
+const CHIP_SIZES = {
+  normal: { W: 150, H: 72, font: 38, gap: 1 },
+  large: { W: 250, H: 120, font: 64, gap: 1.6 },
+};
+function chipPos(d, gap) {
+  // 게이트 묶음의 가운데 칩을 기준으로 간격만 넓힙니다.
+  const [x, y] = PLAN.chips[d];
+  if (gap === 1) return [x, y];
+  if (["E-4", "E-5", "E-6"].includes(d)) return [770 + (x - 770) * gap, y - 30];
+  return [x + (x < 0 ? -60 : 60), 600 + (y - 600) * gap];
+}
+function planMarkup(chipFor, { sub = false, size = "normal" } = {}) {
+  const z = CHIP_SIZES[size];
+  const W = z.W, H = sub ? z.H + 32 : z.H;
   let svg = `<image href="${PLAN.src}" x="0" y="0" width="${PLAN.w}" height="${PLAN.h}" preserveAspectRatio="xMidYMid meet" opacity="0.9"/>`;
-  for (const [label, x, y] of PLAN.gates) svg += `<g class="gpill"><rect x="${x - 170}" y="${y - 26}" width="340" height="52" rx="26"/><text x="${x}" y="${y + 11}">${label}</text></g>`;
+  if (size === "normal") for (const [label, x, y] of PLAN.gates) svg += `<g class="gpill"><rect x="${x - 170}" y="${y - 26}" width="340" height="52" rx="26"/><text x="${x}" y="${y + 11}">${label}</text></g>`;
   for (const d of doorIds()) {
-    const c = PLAN.chips[d], p = PLAN.doors[d];
-    if (!c || !p) continue;
+    const p = PLAN.doors[d];
+    if (!PLAN.chips[d] || !p) continue;
+    const c = chipPos(d, z.gap);
     const { cls, text } = chipFor(d);
     svg += `<line class="lead" x1="${c[0]}" y1="${c[1]}" x2="${p[0]}" y2="${p[1]}"/><circle class="dpt ${cls}" cx="${p[0]}" cy="${p[1]}" r="12"/>`;
-    svg += `<g class="dchip big ${cls}" data-door="${d}" tabindex="0" role="button"><rect x="${c[0] - W / 2}" y="${c[1] - H / 2}" width="${W}" height="${H}" rx="16"/><text x="${c[0]}" y="${c[1] + (sub ? -6 : 13)}">${d}</text>${sub ? `<text class="s" x="${c[0]}" y="${c[1] + 34}">${text}</text>` : ""}</g>`;
+    svg += `<g class="dchip big ${cls}" data-door="${d}" tabindex="0" role="button"><rect x="${c[0] - W / 2}" y="${c[1] - H / 2}" width="${W}" height="${H}" rx="${H / 4.5}"/><text x="${c[0]}" y="${c[1] + (sub ? -6 : z.font * 0.36)}" style="font-size:${z.font}px">${d}</text>${sub ? `<text class="s" x="${c[0]}" y="${c[1] + 34}">${text}</text>` : ""}</g>`;
   }
   return svg;
 }
+const PLAN_VIEW_LARGE = "-460 -150 2480 1590";
 
 function drawDoorPicker() {
-  $("door-map").setAttribute("viewBox", PLAN.view);
-  $("door-map").innerHTML = planMarkup((d) => ({ cls: state.closed.has(d) ? "shut" : "open" }));
+  $("door-map").setAttribute("viewBox", PLAN_VIEW_LARGE);
+  $("door-map").innerHTML = planMarkup((d) => ({ cls: state.closed.has(d) ? "shut" : "open" }), { size: "large" });
 }
 function toggleDoor(e) {
   const g = e.target.closest("[data-door]");
@@ -466,8 +481,8 @@ $("compare").addEventListener("click", (e) => {
 
 function miniPlan(r) {
   const closed = new Set(r.sc["닫는_문"] ?? []);
-  return `<svg viewBox="${PLAN.view}" class="mini-plan" role="img" aria-label="${esc(r.name)} 문별 혼잡">` +
-    planMarkup((d) => ({ cls: closed.has(d) ? "shut" : level(r.res.maxWait[`${d}→${OUT}`] ?? 0) })) + "</svg>";
+  return `<svg viewBox="${PLAN_VIEW_LARGE}" class="mini-plan" role="img" aria-label="${esc(r.name)} 문별 혼잡">` +
+    planMarkup((d) => ({ cls: closed.has(d) ? "shut" : level(r.res.maxWait[`${d}→${OUT}`] ?? 0) }), { size: "large" }) + "</svg>";
 }
 
 function renderAB() {
