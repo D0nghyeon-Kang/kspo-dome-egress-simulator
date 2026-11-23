@@ -415,13 +415,15 @@ function drawCurve(res) {
 function fillDestInputs() {
   const dests = state.outside?.destinations ?? [];
   $("dest-inputs").tBodies[0].innerHTML = dests
-    .map((d, i) => `<tr><td>${esc(d.id)}</td><td><input type="number" min="0" step="1" data-i="${i}" data-k="비율" value="${d.비율}"></td><td><input type="number" min="0" step="1" data-i="${i}" data-k="도보_분" value="${d.도보_분}"></td></tr>`)
+    .map((d, i) => `<tr title="${esc(d.도보_근거 ?? "")}"><td>${esc(d.id)}</td><td><input type="number" min="0" step="1" data-i="${i}" data-k="비율" value="${d.비율}"></td>${(state.outside.게이트 ?? []).map((g) => `<td><input type="number" min="0" step="1" data-i="${i}" data-g="${g}" value="${d.도보_분_게이트?.[g] ?? d.도보_분}"></td>`).join("")}</tr>`)
     .join("");
 }
 $("dest-inputs").addEventListener("change", (e) => {
   const el = e.target;
-  if (!el.dataset.k) return;
-  state.outside.destinations[Number(el.dataset.i)][el.dataset.k] = Number(el.value);
+  const d = state.outside.destinations[Number(el.dataset.i)];
+  if (el.dataset.g) (d.도보_분_게이트 ??= {})[el.dataset.g] = Number(el.value);
+  else if (el.dataset.k) d[el.dataset.k] = Number(el.value);
+  else return;
   renderOutside();
   renderReport();
 });
@@ -430,7 +432,7 @@ const DEST_COLORS = ["#3b5b92", "#7a5cc2", "#2c8a8a", "#c0702c", "#8a94a6", "#b8
 
 function renderOutside() {
   if (!state.last || !state.outside) return;
-  const flow = outsideFlow(state.last.res, state.outside.destinations, state.outside.binMin ?? 5);
+  const flow = outsideFlow(state.last.res, state.outside.destinations, state.outside.binMin ?? 5, state.outside.문_게이트);
   state.lastOutside = flow;
   const W = 640, H = 260, L = 52, B = 28, T = 10, R = 10;
   const maxV = Math.max(1, ...flow.rows.flatMap((r) => r.series));

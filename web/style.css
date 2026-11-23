@@ -40,7 +40,7 @@ main { padding: 32px 32px 8px; background: #fff; }
 .grid-main { display: grid; grid-template-columns: 1fr 520px; gap: 24px; margin-top: 16px; }
 .grid-ab { display: grid; grid-template-columns: 1fr 0.8fr 1fr; gap: 16px; }
 .grid-report { display: grid; grid-template-columns: 300px 1fr; gap: 20px; align-items: start; }
-.grid-outside { display: grid; grid-template-columns: 280px 1fr; gap: 16px; align-items: start; }
+.grid-outside { display: grid; grid-template-columns: 440px 1fr; gap: 16px; align-items: start; }
 .stack > .card:last-child { margin-bottom: 0; }
 
 .big { font-size: 32px; color: var(--primary); margin: 6px 0 12px; font-weight: 700; }
@@ -230,3 +230,7 @@ footer { color: var(--muted); font-size: 12px; padding: 12px 32px 24px; }
 .gpill rect { fill: var(--chip); }
 .gpill text { text-anchor: middle; font-size: 26px; font-weight: 500; fill: var(--primary); }
 #door-map { max-height: none; }
+
+#dest-inputs td:first-child { white-space: nowrap; }
+#dest-inputs input { width: 54px; }
+#dest-inputs th { text-align: center; }

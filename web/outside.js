@@ -1,38 +1,42 @@
 // 공연장 밖 연결: 외부 문을 나간 사람이 역·주차장·버스로 언제 얼마나 도착하는지 계산합니다.
-// 목적지별 비율과 도보 시간은 data/<id>/outside.json의 가정값이며, 화면에서 바꿀 수 있습니다.
+// 목적지별 비율과 도보 시간은 data/outside.json 값이며, 화면에서 바꿀 수 있습니다.
+// 도보 시간은 게이트별(도보_분_게이트)로 줄 수 있고, 문→게이트 대응(doorGate)이 있으면 문마다 자기 게이트 값을 씁니다.
 // 주차장은 출구 처리량(대/분)만큼만 차가 빠져나가는 대기 줄로 계산합니다(2025년 공연일 출차 실측의 10분 최대값 기준).
 
 /**
  * @param {object} res      simulate() 결과 (doorOutByStep, dt 필요)
  * @param {Array}  dests    [{id, 비율, 도보_분, 차량당_인원?}]  비율 합은 1이 아니어도 됨(정규화)
  * @param {number} binMin   묶는 단위(분)
+ * @param {object} doorGate {문ID: 게이트} — 있으면 d.도보_분_게이트[게이트]를 씀
  * @returns {{binMin, bins: number[], rows: Array}}
  */
-export function outsideFlow(res, dests, binMin = 5) {
+export function outsideFlow(res, dests, binMin = 5, doorGate = null) {
   const dt = res.dt;
-  // 모든 외부 문을 합친 스텝별 퇴장 인원
-  const outStep = [];
-  for (const arr of Object.values(res.doorOutByStep ?? {})) {
-    arr.forEach((v, i) => {
-      if (v) outStep[i] = (outStep[i] ?? 0) + v;
-    });
-  }
+  const doors = Object.entries(res.doorOutByStep ?? {});
+  const walkOf = (d, door) => {
+    const g = doorGate?.[door];
+    const v = g && d.도보_분_게이트 ? d.도보_분_게이트[g] : undefined;
+    return Number(v ?? d.도보_분) || 0;
+  };
   const totalShare = dests.reduce((s, d) => s + Math.max(0, Number(d.비율) || 0), 0) || 1;
-  const maxWalk = Math.max(0, ...dests.map((d) => Number(d.도보_분) || 0));
-  const nBins = Math.ceil((outStep.length * dt) / 60 / binMin + maxWalk / binMin) + 1;
+  const maxWalk = Math.max(0, ...dests.flatMap((d) => doors.map(([door]) => walkOf(d, door))), ...dests.map((d) => Number(d.도보_분) || 0));
+  const steps = Math.max(0, ...doors.map(([, a]) => a.length));
+  const nBins = Math.ceil((steps * dt) / 60 / binMin + maxWalk / binMin) + 1;
 
   const rows = dests.map((d) => {
     const share = Math.max(0, Number(d.비율) || 0) / totalShare;
-    const walkS = (Number(d.도보_분) || 0) * 60;
     const perCar = d.차량당_인원 ? Number(d.차량당_인원) : null;
     const capPerMin = d.출구_처리량_대_분 ? Number(d.출구_처리량_대_분) : null;
     // 1분 단위 도착 인원
     const arrive = [];
-    outStep.forEach((v, i) => {
-      if (!v) return;
-      const m = Math.floor(((i + 1) * dt + walkS) / 60);
-      arrive[m] = (arrive[m] ?? 0) + v * share;
-    });
+    for (const [door, arr] of doors) {
+      const walkS = walkOf(d, door) * 60;
+      arr.forEach((v, i) => {
+        if (!v) return;
+        const m = Math.floor(((i + 1) * dt + walkS) / 60);
+        arrive[m] = (arrive[m] ?? 0) + v * share;
+      });
+    }
     // 주차장: 차가 출구 처리량(대/분)만큼만 빠져나감 → 대기 줄
     let leave = arrive;
     let maxQueueCars = 0;

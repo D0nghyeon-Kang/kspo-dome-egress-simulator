@@ -149,9 +149,9 @@
 
         <div class="card">
           <h3>공연장 밖 — 역·주차장 도착</h3>
-          <p class="sub">외부 문을 나간 관객이 언제 얼마나 도착하는지 계산합니다. 역별 비율은 2025년 대형 공연일 지하철 승차, 차량 비율과 주차장 출구 처리량(26대/분)은 2025년 공연일 출차 기록에서 구했습니다. 도보 시간은 가정값이며 표에서 바꿀 수 있습니다.</p>
+          <p class="sub">외부 문을 나간 관객이 언제 얼마나 도착하는지 계산합니다. 역별 비율은 2025년 대형 공연일 지하철 승차, 차량 비율과 주차장 출구 처리량(26대/분)은 2025년 공연일 출차 기록에서 구했습니다. 도보 시간은 게이트별 네이버 지도 도보 경로(2026-11-24 확인, 군중 혼잡 미포함)이며 표에서 바꿀 수 있습니다.</p>
           <div class="grid-outside">
-            <table id="dest-inputs" class="tbl"><thead><tr><th>목적지</th><th>비율(%)</th><th>도보(분)</th></tr></thead><tbody></tbody></table>
+            <table id="dest-inputs" class="tbl"><thead><tr><th rowspan="2">목적지</th><th rowspan="2">비율(%)</th><th colspan="3">게이트에서 도보(분)</th></tr><tr><th>2-1문</th><th>2-2문</th><th>2-3문</th></tr></thead><tbody></tbody></table>
             <figure>
               <figcaption id="outside-caption">5분마다 목적지에 도착하는 인원</figcaption>
               <svg id="outside-chart" viewBox="0 0 640 260" role="img" aria-label="목적지별 도착 인원 그래프"></svg>
