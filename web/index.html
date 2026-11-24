@@ -41,7 +41,7 @@
                 <span class="pill muted" title="플로어 인원·동선은 기관 확인 중이라 아직 계산에 넣지 않습니다">플로어 (1층) · 확인 중</span>
                 <input type="number" id="audience" min="0" step="100" placeholder="실제 관객 수 (선택)">
               </div>
-              <p class="hint">관객 수를 넣으면 판매 구역 좌석에 비례해 나눕니다. 비우면 판매 구역 좌석 수 전체.</p>
+              <p class="hint">비워 두면 판매한 좌석이 모두 찬 것으로 계산합니다.</p>
               <button type="button" id="toggle-seatmap" class="ghost">구역 선택 열기 ▾</button>
             </div>
 
@@ -59,7 +59,7 @@
               <p class="inline">종료 후 <input type="number" id="delay2" min="0" step="1" value="0"> 분 뒤 퇴장 시작</p>
               <p class="lbl">3층 객석 (S23~S52 · BOX)</p>
               <p class="inline">종료 후 <input type="number" id="delay3" min="0" step="1" value="0"> 분 뒤 퇴장 시작</p>
-              <p class="hint">기본: 종료 후 <span id="pre-range">0~10</span>분에 고르게 출발(실측 보정 예정). 시차를 넣으면 그만큼 출발이 늦어집니다.</p>
+              <p class="hint">시차가 0분이어도 관객은 종료 후 <span id="pre-range">0~10</span>분에 걸쳐 나눠서 일어납니다.</p>
             </div>
           </div>
 
@@ -73,12 +73,12 @@
               </div>
             </div>
             <div class="card-head">
-              <p class="sub">구역을 클릭하면 판매 구역으로 선택·해제됩니다.</p>
+              <p class="sub">구역을 누르면 판매와 미판매가 바뀝니다.</p>
               <div><button type="button" class="ghost sm" id="sel-all">전체 선택</button> <button type="button" class="ghost sm" id="sel-none">전체 해제</button></div>
             </div>
             <svg id="seat-map" viewBox="0 0 640 520" role="group" aria-label="좌석 배치도"></svg>
             <p class="legend"><i class="sw sold"></i>판매 구역 <i class="sw unsold"></i>미판매 구역 <i class="sw floorc"></i>플로어(확인 중)</p>
-            <p class="hint">좌석 수는 좌석배치도 기준 14,151석(2층 S01~S22 + 장애인석 82, 3층 S23~S52 + BOX 121)입니다.</p>
+            <p class="hint">좌석 수는 기관 좌석배치도 기준입니다. 전체 14,151석.</p>
           </div>
 
           <details class="card">
@@ -123,7 +123,7 @@
             <h3>병목 지도</h3>
             <p class="legend"><i class="sw ok"></i>원활 · 30초 미만 <i class="sw mid"></i>주의 · 30초~2분 미만 <i class="sw bad"></i>혼잡 · 2분 이상 <i class="sw shut"></i>폐쇄</p>
             <svg id="plan" viewBox="0 0 520 400" role="img" aria-label="외부 문별 혼잡 지도"></svg>
-            <p class="hint">문을 누르면 오른쪽에 상세 정보가 나옵니다.</p>
+            
           </div>
           <div class="stack">
             <div class="card">
@@ -143,13 +143,13 @@
         </div>
         <div class="card">
           <h3>외부 문별 퇴장 인원</h3>
-          <p class="sub">E-1~E-9 문별 퇴장한 인원과 전체 대비 비율</p>
+          <p class="sub">막대를 누르면 위 지도와 상세 정보가 그 문으로 바뀝니다.</p>
           <div id="door-bars" class="bars"></div>
         </div>
 
         <div class="card">
-          <h3>공연장 밖 — 역·주차장 도착</h3>
-          <p class="sub">외부 문을 나간 관객이 언제 얼마나 도착하는지 계산합니다. 역별 비율은 2025년 대형 공연일 지하철 승차, 차량 비율과 주차장 출구 처리량(26대/분)은 2025년 공연일 출차 기록에서 구했습니다. 도보 시간은 게이트별 네이버 지도 도보 경로(2026-11-24 확인, 군중 혼잡 미포함)이며 표에서 바꿀 수 있습니다.</p>
+          <h3>역·주차장까지</h3>
+          <p class="sub">외부 문을 나간 관객이 언제 어디에 몰리는지 보여 줍니다. 비율은 2025년 공연일 지하철 승차와 출차 기록에서, 도보 시간은 게이트마다 지도 경로로 잡았습니다. 표의 숫자를 바꾸면 바로 다시 계산합니다.</p>
           <div class="grid-outside">
             <table id="dest-inputs" class="tbl"><thead><tr><th rowspan="2">목적지</th><th rowspan="2">비율(%)</th><th colspan="3">게이트에서 도보(분)</th></tr><tr><th>2-1문</th><th>2-2문</th><th>2-3문</th></tr></thead><tbody></tbody></table>
             <figure>
@@ -162,7 +162,7 @@
         </div>
 
         <div class="foot-nav">
-          <p class="hint">※ 대기 시간 색상은 시뮬레이션 대기 시간의 상대적 분류이며 실제 안전 위험 기준이 아닙니다.</p>
+          <p class="hint">색은 계산된 대기 시간을 세 단계로 나눈 것이며, 안전 기준선이 아닙니다.</p>
           <div><button type="button" class="ghost" data-go="input">← 공연 조건</button> <button type="button" class="primary" data-go="compare">시나리오 비교 →</button></div>
         </div>
       </section>
@@ -170,12 +170,12 @@
       <!-- ③ 시나리오 비교 -->
       <section id="tab-compare" class="tab">
         <div class="page-head">
-          <div><h2>③ 시나리오 비교</h2><p class="sub">공통 예시 시나리오 S0~S3와 방금 설정한 조건을 비교합니다. 표에서 두 개를 골라 아래에서 자세히 비교하세요.</p></div>
+          <div><h2>③ 시나리오 비교</h2><p class="sub">미리 준비한 네 가지 상황과 방금 넣은 조건을 나란히 봅니다.</p></div>
         </div>
         <div class="card">
           <h3>시나리오 비교표</h3>
           <table id="compare" class="tbl"><thead><tr><th>상세 비교</th><th>시나리오</th><th>운영 조건</th><th>전원 퇴장</th><th>90% 퇴장</th><th>최대 대기 시간</th><th>최대 대기 인원</th><th>S0 대비 변화</th></tr></thead><tbody></tbody></table>
-          <p class="hint">행의 A·B 버튼을 눌러 아래 비교 대상을 바꿉니다.</p>
+          <p class="hint">A와 B를 눌러 아래에서 두 상황을 맞대 봅니다.</p>
         </div>
         <div class="grid-ab">
           <div class="card" id="ab-a"></div>
@@ -183,8 +183,8 @@
           <div class="card" id="ab-b"></div>
         </div>
         <div class="card">
-          <h3>결과 범위 — 문 폭·문 통과 속도 (전원 퇴장, 분)</h3>
-          <p class="sub">외부 문 폭(실명표 2,350의 의미 확인 중)과 문 통과 속도(문헌 1.3 / 경기장 관찰 0.92)를 바꿔 같은 시나리오를 다시 계산한 범위입니다.</p>
+          <h3>문 폭과 통과 속도를 바꾸면</h3>
+          <p class="sub">외부 문 폭은 도면에 적혀 있지 않아 추정값입니다. 문 폭과 1m당 통과 인원을 바꿔 다시 계산한 전원 퇴장 시간(분)입니다. 진한 칸이 기본값입니다.</p>
           <table id="range" class="tbl"><thead></thead><tbody></tbody></table>
           <p class="hint" id="range-note">계산 중…</p>
         </div>
@@ -197,7 +197,7 @@
       <!-- ④ 보고서 -->
       <section id="tab-report" class="tab">
         <div class="page-head">
-          <div><h2>④ 보고서</h2><p class="sub">선택한 시나리오의 주요 결과와 비교 내용을 A4 한 장으로 정리해 PDF로 내려받습니다.</p></div>
+          <div><h2>④ 보고서</h2><p class="sub">두 상황을 비교한 결과를 A4 한 장으로 정리합니다. 재해대처계획에 첨부할 수 있습니다.</p></div>
         </div>
         <div class="grid-report">
           <div class="stack">
@@ -209,7 +209,7 @@
             <div class="card">
               <h3>출력</h3>
               <button type="button" id="print" class="primary wide">A4 PDF 다운로드</button>
-              <p class="hint">인쇄 창에서 'PDF로 저장'을 고르세요.</p>
+              <p class="hint">인쇄 창에서 대상을 PDF로 저장으로 고르세요.</p>
               <button type="button" class="ghost wide" data-go="compare">← 시나리오 비교</button>
             </div>
           </div>
@@ -220,7 +220,7 @@
         </div>
       </section>
     </main>
-    <footer>한국체육산업개발(주) 공공데이터 활용 경진대회 · 계산 모델 v1 · 실측 보정 전 결과는 참고용입니다.</footer>
+    <footer>2026 한국체육산업개발 공공데이터 활용 경진대회 출품작. 결과는 공개 도면과 문헌 기준값으로 계산한 계획용 추정입니다.</footer>
   </div>
   <script type="module" src="app.js"></script>
 </body>

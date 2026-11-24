@@ -234,3 +234,37 @@ footer { color: var(--muted); font-size: 12px; padding: 12px 32px 24px; }
 #dest-inputs td:first-child { white-space: nowrap; }
 #dest-inputs input { width: 54px; }
 #dest-inputs th { text-align: center; }
+
+/* 숫자 정렬과 포커스 */
+.tbl td, .kpi b, .cell b, .summary-bar b, .cond-strip b, .big, .bar small, .bar .pct, .diff-row b { font-variant-numeric: tabular-nums; }
+#range th.grp { text-align: center; border-left: 1px solid var(--line); }
+#range th.sub-h { text-align: center; font-size: 11px; border-left: 1px solid var(--line); }
+#range td:not(:first-child):not(:last-child) { text-align: center; }
+#range td.base { font-weight: 700; color: var(--navy); background: var(--chip); }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+button:focus:not(:focus-visible) { outline: none; }
+.hint:empty { display: none; }
+
+/* 휴대폰 */
+.steps { overflow-x: auto; scrollbar-width: none; }
+.steps button { white-space: nowrap; flex: none; }
+@media (max-width: 640px) {
+  .topbar { height: auto; padding: 14px 16px; flex-wrap: wrap; gap: 6px; }
+  .topbar h1 { font-size: 16px; }
+  .steps { padding: 0 8px; }
+  .steps button { padding: 14px 12px 12px; font-size: 13px; }
+  .steps button.active { font-size: 14px; }
+  main { padding: 20px 16px 8px; }
+  footer { padding: 12px 16px 24px; }
+  .card { padding: 16px; }
+  .grid4 { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .kpi p b { font-size: 26px; }
+  .bars { grid-template-columns: repeat(3, 1fr); gap: 14px 8px; }
+  .bar .col { width: 44px; height: 90px; }
+  .card:has(> .tbl), .stack .card:has(.tbl), #tab-result .card, #tab-compare .card { overflow-x: auto; }
+  .tbl { min-width: 0; }
+  #compare, #range, #outside-table { min-width: 560px; }
+  .foot-nav .primary, .foot-nav .ghost { width: auto; flex: 1; }
+  .foot-nav > div { display: flex; gap: 8px; width: 100%; }
+  .summary-bar .primary { min-width: 0; width: 100%; }
+}

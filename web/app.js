@@ -160,7 +160,7 @@ function drawSeatMap() {
     const label = s.id === "ACC" ? "장애인석 (2층)" : s.id === "BOX" ? "BOX 합계 (3층)" : s.id;
     svg += `<g class="sec chip ${state.unsold.has(s.id) ? "unsold" : "sold"}" data-sec="${s.id}" tabindex="0" role="button"><rect x="470" y="${14 + i * 30}" width="160" height="24" rx="6"/><text x="550" y="${30 + i * 30}">${label} ${s.seats}</text></g>`;
   });
-  svg += `<text x="14" y="22" class="note">바깥 링 · 3층 S23~S52 (30구역)</text><text x="14" y="38" class="note">안쪽 링 · 2층 S01~S22 (22구역)</text>`;
+  svg += `<text x="14" y="22" class="note">바깥쪽이 3층, 안쪽이 2층</text>`;
   $("seat-map").innerHTML = svg;
   $("sold-count").textContent = secs.filter((s) => !state.unsold.has(s.id)).length;
 }
@@ -372,7 +372,7 @@ $("plan").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key ==
 function drawDoorDetail() {
   const r = state.last, d = state.selDoor, k = `${d}→${OUT}`;
   const closed = (r.sc["닫는_문"] ?? []).includes(d);
-  $("door-detail-title").textContent = `출입구 상세 정보 · ${d}${closed ? " (폐쇄)" : ""}`;
+  $("door-detail-title").textContent = `${d} 문${closed ? " (폐쇄)" : ""}`;
   $("door-detail").innerHTML = [
     ["최대 대기 시간", closed ? "-" : fmtWait(r.res.maxWait[k] ?? 0)],
     ["최대 줄 인원", closed ? "-" : `${num(r.res.maxQueue[k] ?? 0)}명`],
@@ -447,7 +447,7 @@ function renderOutside() {
     svg += `<polyline points="${pts}" fill="none" stroke="${DEST_COLORS[k % DEST_COLORS.length]}" stroke-width="2"/>`;
   });
   $("outside-chart").innerHTML = svg;
-  $("outside-caption").textContent = `${flow.binMin}분마다 목적지에 도착하는 인원 (가로: 공연 종료 후 시간)`;
+  $("outside-caption").textContent = `${flow.binMin}분 동안 도착하는 인원, 가로축은 공연이 끝난 뒤 지난 시간`;
   $("outside-legend").innerHTML = flow.rows.map((r, k) => `<span><i class="ln" style="background:${DEST_COLORS[k % DEST_COLORS.length]}"></i>${esc(r.id)}</span>`).join("");
   $("outside-table").tBodies[0].innerHTML = flow.rows
     .map((r) => {
@@ -512,7 +512,7 @@ let rangeToken = 0;
 function renderRange(params) {
   const token = ++rangeToken;
   const cols = WIDTHS.flatMap((w) => FLOWS.map((f) => [w, f]));
-  $("range").tHead.innerHTML = `<tr><th>시나리오</th>${cols.map(([w, f]) => `<th>문 폭 ${w}m<br><small>통과 ${f}</small></th>`).join("")}<th>범위</th></tr>`;
+  $("range").tHead.innerHTML = `<tr><th rowspan="2">상황</th>${WIDTHS.map((w) => `<th colspan="${FLOWS.length}" class="grp">문 폭 ${w}m</th>`).join("")}<th rowspan="2">범위</th></tr><tr>${cols.map(([, f]) => `<th class="sub-h">${f}명</th>`).join("")}</tr>`;
   const names = Object.keys(state.runs);
   const results = {};
   $("range").tBodies[0].innerHTML = names.map((n) => `<tr data-n="${n}"><td>${n === "현재" ? "현재 입력" : `${n} ${scTitle(n)}`}</td>${cols.map(() => "<td>…</td>").join("")}<td>…</td></tr>`).join("");
@@ -522,7 +522,7 @@ function renderRange(params) {
     if (token !== rangeToken) return;
     if (i >= names.length) {
       const all = Object.values(results).flat();
-      $("range-note").textContent = `전체 범위 ${Math.min(...all).toFixed(1)}~${Math.max(...all).toFixed(1)}분. 문 폭 2.35m·통과 1.3이 기본값입니다.`;
+      $("range-note").textContent = `모든 경우를 합치면 ${Math.min(...all).toFixed(1)}분에서 ${Math.max(...all).toFixed(1)}분 사이입니다.`;
       state.range = { cols, results };
       renderReport();
       return;
@@ -532,7 +532,7 @@ function renderRange(params) {
     const vals = cols.map(([w, f]) => simulate(state.net, params, { ...sc, 문_폭_m: w, 문_통과량: f }).finishS / 60);
     results[n] = vals;
     const tr = $("range").tBodies[0].querySelector(`tr[data-n="${n}"]`);
-    tr.innerHTML = `<td>${n === "현재" ? "현재 입력" : `${n} ${scTitle(n)}`}</td>${vals.map((v) => `<td>${v.toFixed(1)}</td>`).join("")}<td><b>${Math.min(...vals).toFixed(1)}~${Math.max(...vals).toFixed(1)}분</b></td>`;
+    tr.innerHTML = `<td>${n === "현재" ? "현재 입력" : `${n} ${scTitle(n)}`}</td>${vals.map((v, k) => `<td class="${k === 0 ? "base" : ""}">${v.toFixed(1)}</td>`).join("")}<td><b>${Math.min(...vals).toFixed(1)}~${Math.max(...vals).toFixed(1)}분</b></td>`;
     setTimeout(step, 0);
   };
   setTimeout(step, 0);
