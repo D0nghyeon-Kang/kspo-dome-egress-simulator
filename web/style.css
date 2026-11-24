@@ -202,7 +202,6 @@ footer { color: var(--muted); font-size: 12px; padding: 12px 32px 24px; }
   .summary-bar { flex-wrap: wrap; gap: 10px; }
   .summary-bar > div { flex: 1 1 40%; border-left: 0; padding: 0; }
   .bars { grid-template-columns: repeat(5, 1fr); }
-  .a4 { width: 100%; min-height: 0; }
 }
 @media print {
   @page { size: A4; margin: 0; }
@@ -212,7 +211,7 @@ footer { color: var(--muted); font-size: 12px; padding: 12px 32px 24px; }
   #tab-report { display: block !important; }
   .grid-report { display: block; }
   .a4-wrap { background: none; padding: 0; }
-  .a4 { box-shadow: none; width: 210mm; height: 297mm; margin: 0; }
+  .a4 { box-shadow: none; width: 210mm; height: 297mm; margin: 0; zoom: 1 !important; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
@@ -263,7 +262,9 @@ button:focus:not(:focus-visible) { outline: none; }
   .bar .col { width: 44px; height: 90px; }
   .card:has(> .tbl), .stack .card:has(.tbl), #tab-result .card, #tab-compare .card { overflow-x: auto; }
   .tbl { min-width: 0; }
-  #compare, #range, #outside-table { min-width: 560px; }
+  #range, #outside-table { min-width: 560px; }
+  #compare { min-width: 860px; }
+  #compare th { white-space: nowrap; }
   .foot-nav .primary, .foot-nav .ghost { width: auto; flex: 1; }
   .foot-nav > div { display: flex; gap: 8px; width: 100%; }
   .summary-bar .primary { min-width: 0; width: 100%; }
@@ -419,3 +420,19 @@ main .grid3 > .card:first-child { border-left: 0; padding-left: 0; }
 .use-flow .when { font-size: 12px; font-weight: 700; color: var(--primary); }
 .use-flow li p { margin: 2px 0 0; font-size: 13px; line-height: 1.6; color: var(--ink); }
 .use-flow .link { padding: 0; border: 0; background: none; color: var(--navy); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* 좁은 화면: 2단 카드(안내 인력·안내 문구 등)를 1단으로, 인력 목록은 시간대를 이름 아래로 */
+.staff li { grid-template-columns: 28px minmax(0, 1fr) auto; }
+@media (max-width: 760px) {
+  .grid2.gap16 { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .staff li { grid-template-columns: 24px minmax(0, 1fr); row-gap: 2px; }
+  .staff li span { grid-column: 2; }
+}
+
+/* 좁은 화면: A4는 모양 그대로 줄여서 보여 주고(app.js fitA4), 넓은 표는 옆으로 밀어 봄 */
+.a4 { max-width: none; }
+.a4-wrap { overflow: hidden; }
+.tbl-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+@media (max-width: 760px) {
+  .tbl-scroll > table { min-width: 720px; }
+  .a4-wrap { padding: 12px; }
+}

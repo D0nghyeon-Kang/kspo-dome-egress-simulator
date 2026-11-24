@@ -610,7 +610,7 @@ document.querySelector(".view-toggle").addEventListener("click", async (e) => {
     if (!REDUCED && !state.pb.playing) startPlayback(); // 3D가 뜨면 처음부터 한 번 재생
   } catch (err) {
     console.error(err);
-    $("v3-status").textContent = "이 기기에서는 3D를 띄울 수 없습니다. 평면도로 보세요.";
+    $("v3-status").innerHTML = `이 기기에서는 3D를 띄울 수 없습니다. 평면도로 보세요.<br><small>${esc(String(err?.message ?? err).slice(0, 120))}</small>`;
   }
 });
 function pickDoor(e) {
@@ -883,6 +883,15 @@ function renderReport() {
     <p class="page-foot"><span>KSPO DOME 공연 퇴장 안전 시뮬레이터</span><span>1 / 1</span></p>`;
 }
 $("print").addEventListener("click", () => window.print());
+// A4 미리보기를 화면 폭에 맞게 통째로 줄입니다(글자 배치는 인쇄물과 같게 유지)
+function fitA4() {
+  const a4 = $("report"), wrap = a4.parentElement;
+  a4.style.zoom = "";
+  const avail = wrap.clientWidth - parseFloat(getComputedStyle(wrap).paddingLeft) - parseFloat(getComputedStyle(wrap).paddingRight);
+  const k = Math.min(1, avail / a4.offsetWidth);
+  if (k < 1) a4.style.zoom = k.toFixed(3);
+}
+new ResizeObserver(fitA4).observe(document.querySelector(".a4-wrap"));
 
 // ---------------------------------------------------------------- 실제 공연과 맞춰 보기
 async function renderTruth() {

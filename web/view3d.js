@@ -34,7 +34,14 @@ export async function mount(host, doorsPx, onProgress) {
 
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await loader.loadAsync("models/kspodome.glb", (e) => e.total && onProgress?.(e.loaded / e.total));
+  // 압축 모델이 안 열리는 환경(WebAssembly 차단 등)에 대비해 다음 후보로 넘어갑니다
+  const MODELS = window.KSPO_MODELS ?? ["models/kspodome.glb"];
+  let gltf, lastErr;
+  for (const url of MODELS) {
+    try { gltf = await loader.loadAsync(url, (e) => e.total && onProgress?.(e.loaded / e.total)); break; }
+    catch (err) { lastErr = err; console.warn("3D 모델 불러오기 실패:", url, err); }
+  }
+  if (!gltf) throw lastErr;
   scene.add(gltf.scene);
 
   // 문마다 기둥(높이 = 대기 줄)과 바닥 원
