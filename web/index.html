@@ -114,31 +114,37 @@
       <!-- ② 병목 결과 -->
       <section id="tab-result" class="tab">
         <div class="page-head">
-          <div><h2>② 병목 결과</h2><p class="sub">공연이 끝난 뒤 관객이 어느 출구로 언제 빠져나가는지 계산합니다.</p></div>
+          <div><h2 id="result-head">계산 중입니다</h2><p class="sub" id="result-sub">&nbsp;</p></div>
           <div class="cond-strip" id="cond-strip"></div>
         </div>
-        <div class="grid4" id="kpis"></div>
-        <div class="grid-main">
-          <div class="card">
-            <h3>병목 지도</h3>
+        <div class="hero card" id="hero">
+          <div class="hero-map">
+            <svg id="plan" viewBox="0 0 520 400" role="img" aria-label="2층 평면도 위 외부 문별 퇴장 재생"></svg>
             <p class="legend"><i class="sw ok"></i>원활 · 30초 미만 <i class="sw mid"></i>주의 · 30초~2분 미만 <i class="sw bad"></i>혼잡 · 2분 이상 <i class="sw shut"></i>폐쇄</p>
-            <svg id="plan" viewBox="0 0 520 400" role="img" aria-label="외부 문별 혼잡 지도"></svg>
-            
           </div>
-          <div class="stack">
-            <div class="card">
-              <h3>누적 퇴장 곡선</h3>
-              <p class="sub">시간에 따라 전체 관객 중 퇴장한 비율</p>
-              <svg id="curve" viewBox="0 0 400 220" role="img" aria-label="누적 퇴장 곡선"></svg>
+          <div class="hero-side">
+            <p class="clock"><span>공연이 끝나고</span><b id="pb-time">0분 00초</b></p>
+            <p class="pb-out"><b id="pb-out">0</b><span id="pb-of">명이 문을 나섰습니다</span></p>
+            <div class="pb-bar"><i id="pb-fill"></i></div>
+            <p class="pb-hot" id="pb-hot">&nbsp;</p>
+            <svg id="curve" viewBox="0 0 400 200" role="img" aria-label="누적 퇴장 곡선"></svg>
+            <div class="pb-controls">
+              <button type="button" id="pb-play" class="primary">재생</button>
+              <input type="range" id="pb-slider" min="0" max="1" value="1" step="1" aria-label="공연 종료 후 시간">
             </div>
-            <div class="card">
-              <h3>병목 상위 5곳</h3>
-              <table id="bottlenecks" class="tbl"><thead><tr><th>순위</th><th>출입구·구간</th><th>최대 대기</th><th>최대 줄</th></tr></thead><tbody></tbody></table>
-            </div>
-            <div class="card">
-              <h3 id="door-detail-title">출입구 상세 정보</h3>
-              <div class="grid3 mini" id="door-detail"></div>
-            </div>
+            <button type="button" class="link" data-go="input">조건 바꾸기</button>
+          </div>
+        </div>
+        <div class="grid4" id="kpis"></div>
+        <div class="grid2 gap16">
+          <div class="card">
+            <h3>병목 상위 5곳</h3>
+            <table id="bottlenecks" class="tbl"><thead><tr><th>순위</th><th>출입구·구간</th><th>최대 대기</th><th>최대 줄</th></tr></thead><tbody></tbody></table>
+          </div>
+          <div class="card">
+            <h3 id="door-detail-title">출입구 상세 정보</h3>
+            <div class="grid3 mini" id="door-detail"></div>
+            <p class="hint">지도나 아래 막대에서 문을 누르면 바뀝니다.</p>
           </div>
         </div>
         <div class="card">

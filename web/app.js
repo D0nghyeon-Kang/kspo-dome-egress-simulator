@@ -22,10 +22,18 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const sectionOf = (zoneId) => zoneId.split("-")[1];
 const prettyLink = (k) => {
   const [a, b] = k.split("→");
-  return b === OUT ? `${a} 외부 문` : `${a} → ${b}`;
+  if (b === OUT) return `${a} 외부 문`;
+  const corr = /^C-2-(\d+)$/;
+  if (corr.test(a) && corr.test(b)) return `2층 복도 ${a.slice(4)}→${b.slice(4)}구간`;
+  return `${a} → ${b}`;
 };
 
 function showTab(name) {
+  if ((name === "compare" || name === "report") && state.rangePending) {
+    const p = state.rangePending;
+    state.rangePending = null;
+    renderRange(p);
+  }
   document.querySelectorAll(".steps button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
   document.querySelectorAll(".tab").forEach((s) => s.classList.toggle("active", s.id === `tab-${name}`));
   window.scrollTo({ top: 0 });
@@ -205,8 +213,8 @@ function planMarkup(chipFor, { sub = false, size = "normal" } = {}) {
     const p = PLAN.doors[d];
     if (!PLAN.chips[d] || !p) continue;
     const c = chipPos(d, z.gap);
-    const { cls, text } = chipFor(d);
-    svg += `<line class="lead" x1="${c[0]}" y1="${c[1]}" x2="${p[0]}" y2="${p[1]}"/><circle class="dpt ${cls}" cx="${p[0]}" cy="${p[1]}" r="12"/>`;
+    const { cls, text, r = 12 } = chipFor(d);
+    svg += `<line class="lead" x1="${c[0]}" y1="${c[1]}" x2="${p[0]}" y2="${p[1]}"/><circle class="dpt ${cls}" cx="${p[0]}" cy="${p[1]}" r="${r.toFixed(1)}"/>`;
     svg += `<g class="dchip big ${cls}" data-door="${d}" tabindex="0" role="button"><rect x="${c[0] - W / 2}" y="${c[1] - H / 2}" width="${W}" height="${H}" rx="${H / 4.5}"/><text x="${c[0]}" y="${c[1] + (sub ? -6 : z.font * 0.36)}" style="font-size:${z.font}px">${d}</text>${sub ? `<text class="s" x="${c[0]}" y="${c[1] + 34}">${text}</text>` : ""}</g>`;
   }
   return svg;
@@ -306,8 +314,9 @@ $("form").addEventListener("submit", (e) => {
     renderCompare();
     fillReportSelects();
     renderReport();
-    renderRange(params);
+    state.rangePending = params; // 재생이 끊기지 않게, 비교 탭을 열 때 계산
     showTab("result");
+    if (!REDUCED) startPlayback();
   } catch (err) {
     $("error").textContent = err.message;
     console.error(err);
@@ -334,6 +343,14 @@ function renderResult() {
     ["폐쇄 문", sc["닫는_문"]?.join(", ") || "없음"],
     ["퇴장 시차", $("s-delay").textContent],
   ].map(([k, v]) => `<span>${k} <b>${esc(v)}</b></span>`).join("");
+  // 결과를 한 문장으로: 몇 명이 몇 분 만에, 어디서 가장 오래 기다리나
+  const top = r.summary["병목_상위5"][0];
+  const side = (d) => ({ "2-1문": "서쪽", "2-2문": "북쪽", "2-3문": "동쪽" })[state.outside?.문_게이트?.[d]] ?? "";
+  const where = top ? (top["선"].endsWith(`→${OUT}`) ? `${side(top["선"].split("→")[0])} ${top["선"].split("→")[0]} 문` : prettyLink(top["선"])) : "";
+  $("result-head").textContent = `${num(r.res.total)}명이 ${(r.res.finishS / 60).toFixed(1)}분 만에 모두 빠져나갑니다`;
+  $("result-sub").textContent = top && r.maxW >= 1
+    ? `가장 오래 기다리는 곳은 ${where.trim()}이고, 최대 ${fmtWait(r.maxW)} 기다립니다.`
+    : "어느 문에서도 줄이 거의 생기지 않습니다.";
   $("kpis").innerHTML = kpiCards(r).map(([t, v, u, s]) => `<div class="card kpi"><span>${t}</span><p><b>${v}</b> ${u}</p><small>${s}</small></div>`).join("");
 
   $("bottlenecks").tBodies[0].innerHTML = r.summary["병목_상위5"]
@@ -344,19 +361,108 @@ function renderResult() {
     const open = doors.filter((d) => !(sc["닫는_문"] ?? []).includes(d));
     state.selDoor = open.sort((a, b) => (r.res.maxWait[`${b}→${OUT}`] ?? 0) - (r.res.maxWait[`${a}→${OUT}`] ?? 0))[0] ?? doors[0];
   }
-  drawPlan();
-  drawCurve(r.res);
+  buildPlayback(r);
   drawDoorBars();
   drawDoorDetail();
 }
 
+// ---------------------------------------------------------------- 퇴장 재생
+// 계산 결과를 시간순으로 다시 보여 줍니다. 문별 누적 인원은 5초 단위, 대기 줄은 1분 단위 기록을 씁니다.
+const REDUCED = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+function buildPlayback(r) {
+  stopPlayback();
+  const res = r.res, n = res.outByStep.length;
+  const cum = {};
+  for (const [d, arr] of Object.entries(res.doorOutByStep ?? {})) {
+    let c = 0;
+    cum[d] = Array.from({ length: n }, (_, i) => (c += arr[i] ?? 0));
+  }
+  const qMin = {}; // 선 → 분별 대기 인원
+  for (const t of res.timeline) (qMin[t.선] ??= [])[t.분] = t.대기_인원;
+  const cap = {}; // 문 → 초당 통과 인원 (최대 줄 ÷ 최대 대기)
+  for (const d of doorIds()) {
+    const k = `${d}→${OUT}`;
+    if (res.maxWait[k] > 0) cap[d] = res.maxQueue[k] / res.maxWait[k];
+  }
+  const minuteOf = (step) => Math.max(1, Math.ceil(((step + 1) * res.dt) / 60));
+  state.pb = {
+    n, step: n, playing: false, raf: 0, cum, cap,
+    queueAt: (d, step) => qMin[`${d}→${OUT}`]?.[minuteOf(step)] ?? 0,
+    hotAt: (step) => {
+      const m = minuteOf(step);
+      let best = null;
+      for (const [k, arr] of Object.entries(qMin)) if ((arr[m] ?? 0) > (best?.[1] ?? 0.5)) best = [k, arr[m]];
+      return best;
+    },
+  };
+  const sl = $("pb-slider");
+  sl.max = String(n);
+  sl.value = String(n);
+  renderFrame();
+}
+function renderFrame() {
+  const pb = state.pb, r = state.last, res = r.res;
+  const step = Math.min(pb.step, pb.n - 1), live = pb.step < pb.n;
+  const sec = live ? (step + 1) * res.dt : res.finishS;
+  $("pb-time").textContent = `${Math.floor(sec / 60)}분 ${String(Math.round(sec % 60)).padStart(2, "0")}초`;
+  const out = live ? res.outByStep[step] : res.total;
+  $("pb-out").textContent = num(out);
+  $("pb-of").textContent = `명이 문을 나섰습니다 (전체 ${num(res.total)}명)`;
+  $("pb-fill").style.width = `${res.total ? (out / res.total) * 100 : 0}%`;
+  const hot = live ? pb.hotAt(step) : null;
+  $("pb-hot").innerHTML = live
+    ? hot ? `지금 가장 긴 줄: <b>${esc(prettyLink(hot[0]))}</b> ${num(hot[1])}명` : "지금 줄 선 곳 없음"
+    : `가장 오래 기다린 곳: <b>${esc(prettyLink(r.summary["병목_상위5"][0]?.["선"] ?? "-"))}</b> ${fmtWait(r.maxW)}`;
+  $("pb-slider").value = String(pb.step);
+  $("pb-play").textContent = pb.playing ? "멈춤" : pb.step >= pb.n ? "처음부터 재생" : "이어서 재생";
+  drawPlan();
+  drawCurve(res, live ? step : null);
+}
+function stopPlayback() {
+  if (state.pb?.raf) cancelAnimationFrame(state.pb.raf);
+  if (state.pb) { state.pb.playing = false; state.pb.raf = 0; }
+}
+function startPlayback() {
+  const pb = state.pb;
+  if (pb.step >= pb.n) pb.step = 0;
+  pb.playing = true;
+  const total = 12000; // 끝까지 약 12초
+  const startStep = pb.step, t0 = performance.now();
+  const tick = (now) => {
+    if (!pb.playing) return;
+    pb.step = Math.min(pb.n, startStep + Math.floor(((now - t0) / total) * pb.n));
+    renderFrame();
+    if (pb.step >= pb.n) { pb.playing = false; renderFrame(); return; }
+    pb.raf = requestAnimationFrame(tick);
+  };
+  pb.raf = requestAnimationFrame(tick);
+  renderFrame();
+}
+$("pb-play").addEventListener("click", () => (state.pb.playing ? (stopPlayback(), renderFrame()) : startPlayback()));
+$("pb-slider").addEventListener("input", (e) => {
+  stopPlayback();
+  state.pb.step = Number(e.target.value);
+  renderFrame();
+});
+
 function drawPlan() {
   const r = state.last, closed = new Set(r.sc["닫는_문"] ?? []);
+  const pb = state.pb, step = pb && pb.step < pb.n ? pb.step : null;
   $("plan").setAttribute("viewBox", PLAN.view);
-  $("plan").innerHTML = planMarkup((d) => ({
-    cls: (closed.has(d) ? "shut" : level(r.res.maxWait[`${d}→${OUT}`] ?? 0)) + (d === state.selDoor ? " sel" : ""),
-    text: closed.has(d) ? "폐쇄" : `${num(r.res.doorCounts[d] ?? 0)}명`,
-  }), { sub: true });
+  $("plan").innerHTML = planMarkup((d) => {
+    if (closed.has(d)) return { cls: "shut" + (d === state.selDoor ? " sel" : ""), text: "폐쇄" };
+    if (step === null) {
+      // 끝까지 재생한 상태: 전체 기간의 최대 대기로 색칠
+      return { cls: level(r.res.maxWait[`${d}→${OUT}`] ?? 0) + (d === state.selDoor ? " sel" : ""), text: `${num(r.res.doorCounts[d] ?? 0)}명` };
+    }
+    const q = pb.queueAt(d, step);
+    const wait = pb.cap[d] ? q / pb.cap[d] : 0;
+    return {
+      cls: (q > 0.5 ? level(wait) : "idle") + (d === state.selDoor ? " sel" : ""),
+      text: `${num(pb.cum[d]?.[step] ?? 0)}명`,
+      r: 12 + Math.min(70, Math.sqrt(q) * 3.2),
+    };
+  }, { sub: true });
 }
 function pickDoor(e) {
   const g = e.target.closest("[data-door]");
@@ -394,8 +500,8 @@ function drawDoorBars() {
 }
 $("door-bars").addEventListener("click", pickDoor);
 
-function drawCurve(res) {
-  const W = 400, H = 220, L = 40, B = 26, T = 10, R = 12;
+function drawCurve(res, cursor = null) {
+  const W = 400, H = 200, L = 40, B = 26, T = 10, R = 12;
   const pts = res.outByStep;
   const maxT = Math.max(5, Math.ceil((pts.length * res.dt) / 60 / 5) * 5);
   const x = (m) => L + (m / maxT) * (W - L - R);
@@ -408,6 +514,11 @@ function drawCurve(res) {
   svg += `<polyline points="${line}" class="curve"/>`;
   const t90 = res.t90S / 60;
   svg += `<line x1="${x(t90)}" x2="${x(t90)}" y1="${y(0)}" y2="${y(0.9)}" class="mark"/><text x="${x(t90) + 4}" y="${y(0.9) - 4}" class="axis">90% ${t90.toFixed(1)}분</text>`;
+  if (cursor !== null && cursor >= 0 && cursor < pts.length && res.total > 0) {
+    const cx = x(((cursor + 1) * res.dt) / 60), cy = y(pts[cursor] / res.total);
+    svg += `<polyline points="${[`${x(0)},${y(0)}`, ...pts.slice(0, cursor + 1).map((v, i) => `${x(((i + 1) * res.dt) / 60).toFixed(1)},${y(v / res.total).toFixed(1)}`)].join(" ")}" class="curve-live"/>`;
+    svg += `<line x1="${cx}" x2="${cx}" y1="${T}" y2="${H - B}" class="cursor"/><circle cx="${cx}" cy="${cy}" r="4.5" class="cursor-dot"/>`;
+  }
   $("curve").innerHTML = svg;
 }
 
@@ -602,7 +713,6 @@ $("print").addEventListener("click", () => window.print());
     $("dataset").addEventListener("change", (e) => loadDataset(e.target.value));
     await loadDataset(state.datasets[0].id);
     $("form").requestSubmit();
-    showTab("input");
   } catch (err) {
     $("error").textContent = err.message;
     console.error(err);

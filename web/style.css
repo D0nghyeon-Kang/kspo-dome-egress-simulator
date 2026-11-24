@@ -6,7 +6,7 @@
   --r: 12px;
 }
 * { box-sizing: border-box; }
-body { margin: 0; font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; color: var(--ink); background: var(--bg); font-size: 14px; }
+body { word-break: keep-all; overflow-wrap: anywhere; margin: 0; font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; color: var(--ink); background: var(--bg); font-size: 14px; }
 .app { max-width: 1440px; margin: 0 auto; background: #fff; min-height: 100vh; }
 .topbar { display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 32px; border-bottom: 1px solid var(--line); background: #fff; }
 .topbar h1 { font-size: 18px; margin: 0; color: var(--navy); }
@@ -268,3 +268,38 @@ button:focus:not(:focus-visible) { outline: none; }
   .foot-nav > div { display: flex; gap: 8px; width: 100%; }
   .summary-bar .primary { min-width: 0; width: 100%; }
 }
+
+/* 퇴장 재생 (병목 결과 첫 화면) */
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; padding: 24px; align-items: start; }
+.hero-map svg { max-height: max(420px, calc(100vh - 330px)); }
+.hero-side { display: flex; flex-direction: column; gap: 14px; padding-top: 6px; }
+.clock { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.clock span { color: var(--muted); font-size: 13px; }
+.clock b { font-size: 44px; line-height: 1.1; color: var(--navy); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.pb-out { margin: 0; color: var(--muted); font-size: 13px; }
+.pb-out b { font-size: 22px; color: var(--ink); margin-right: 4px; font-variant-numeric: tabular-nums; }
+.pb-bar { height: 6px; background: var(--shut-bg); border-radius: 3px; overflow: hidden; }
+.pb-bar i { display: block; height: 100%; width: 0; background: var(--primary); }
+.pb-hot { margin: 0; font-size: 13px; min-height: 20px; color: var(--ink); }
+.pb-hot b { color: var(--navy); }
+.pb-controls { display: flex; align-items: center; gap: 12px; }
+.pb-controls .primary { min-width: 120px; }
+#pb-slider { flex: 1; accent-color: var(--primary); }
+button.link { align-self: flex-start; background: none; border: 0; padding: 0; color: var(--primary); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.curve-live { fill: none; stroke: var(--primary); stroke-width: 2.5; }
+.cursor { stroke: var(--navy); stroke-width: 1; stroke-dasharray: 2 3; }
+.cursor-dot { fill: var(--primary); stroke: #fff; stroke-width: 2; }
+.dchip.idle rect { fill: #fff; stroke: var(--shut); }
+.dchip.idle text { fill: var(--muted); }
+.dpt.idle { fill: #fff; stroke: var(--shut); }
+.dpt.ok, .dpt.mid, .dpt.bad { fill-opacity: 0.55; }
+.grid2.gap16 { gap: 16px; margin-top: 16px; }
+.grid2.gap16 > .card { margin-bottom: 0; }
+#kpis { margin-top: 16px; }
+@media (max-width: 1100px) { .hero { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .hero { padding: 16px; gap: 16px; } .clock b { font-size: 34px; } }
+@media print { .hero .pb-controls, .hero .link { display: none; } }
+
+#result-head { font-size: 28px; letter-spacing: -0.02em; color: var(--navy); }
+#result-sub { font-size: 15px; color: var(--ink); margin-top: 6px; }
+@media (max-width: 640px) { #result-head { font-size: 22px; } #result-sub { font-size: 14px; } }
