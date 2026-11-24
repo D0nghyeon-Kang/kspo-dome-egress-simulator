@@ -24,7 +24,12 @@ const prettyLink = (k) => {
   const [a, b] = k.split("→");
   if (b === OUT) return `${a} 외부 문`;
   const corr = /^C-2-(\d+)$/;
-  if (corr.test(a) && corr.test(b)) return `2층 복도 ${a.slice(4)}→${b.slice(4)}구간`;
+  if (corr.test(a) && corr.test(b)) {
+    // 복도 C-2-k: 게이트 앞 복도점은 2-2문 C-2-01, 2-3문 C-2-03, 2-1문 C-2-11 (model/make_real.py GATES)
+    const k = Number(b.slice(4)), ring = (x, y) => Math.min(Math.abs(x - y), 12 - Math.abs(x - y));
+    const gate = [[1, "북쪽 2-2문"], [3, "동쪽 2-3문"], [11, "서쪽 2-1문"]].sort((p, q) => ring(k, p[0]) - ring(k, q[0]))[0][1];
+    return `${gate}으로 가는 2층 복도`;
+  }
   return `${a} → ${b}`;
 };
 
@@ -380,6 +385,7 @@ function selectScenario(name) {
   syncMine();
   renderResult();
   renderOutside();
+  renderAdvice();
   if (!REDUCED) startPlayback();
 }
 $("sc-tabs").addEventListener("click", (e) => {
@@ -410,6 +416,62 @@ $("mine-preset").addEventListener("change", (e) => {
   updateSummary();
   rerunMine();
 }));
+
+// ---------------------------------------------------------------- 운영 제안: 안내 인력·관객 안내
+const GATE_NAME = { "2-1문": "서쪽 2-1문", "2-2문": "북쪽 2-2문", "2-3문": "동쪽 2-3문" };
+const QUEUE_LINE = 50; // 이 이상 줄이 서는 곳을 안내 인력 우선 대상으로
+function queueWindows(res) {
+  const w = {};
+  for (const t of res.timeline) {
+    if (t.대기_인원 < QUEUE_LINE) continue;
+    const x = (w[t.선] ??= { from: t.분, to: t.분, max: 0 });
+    x.from = Math.min(x.from, t.분);
+    x.to = Math.max(x.to, t.분);
+    x.max = Math.max(x.max, t.대기_인원);
+  }
+  return Object.entries(w).sort((a, b) => b[1].max - a[1].max);
+}
+function gateLoads(r) {
+  const g = {};
+  const closed = new Set(r.sc["닫는_문"] ?? []);
+  for (const [d, gate] of Object.entries(state.outside?.문_게이트 ?? {})) {
+    const x = (g[gate] ??= { people: 0, wait: 0, open: 0 });
+    x.people += r.res.doorCounts[d] ?? 0;
+    if (!closed.has(d)) { x.open++; x.wait = Math.max(x.wait, r.res.maxWait[`${d}→${OUT}`] ?? 0); }
+  }
+  return g;
+}
+function operationAdvice(r) {
+  const wins = queueWindows(r.res).slice(0, 4);
+  const staff = wins.map(([k, x]) => ({ where: prettyLink(k), from: x.from - 1, to: x.to, max: Math.round(x.max) }));
+  const loads = Object.entries(gateLoads(r)).filter(([, x]) => x.open > 0);
+  loads.sort((a, b) => a[1].wait - b[1].wait);
+  const calm = loads[0], busy = loads[loads.length - 1];
+  const station = state.lastOutside?.rows?.find((x) => x.id.startsWith("올림픽공원역"));
+  const lines = [];
+  if (busy && calm && busy[1].wait - calm[1].wait >= 20) {
+    lines.push(`공연이 끝나면 ${GATE_NAME[busy[0]] ?? busy[0]}이 가장 붐빕니다. 그쪽 좌석이라도 ${GATE_NAME[calm[0]] ?? calm[0]}으로 나가시면 덜 기다립니다.`);
+  } else {
+    lines.push("공연이 끝나면 가장 가까운 출구를 이용해 주세요. 출구마다 혼잡이 비슷합니다.");
+  }
+  const closed = r.sc["닫는_문"] ?? [];
+  if (closed.length) lines.push(`오늘은 ${closed.join(", ")} 출구를 이용할 수 없습니다.`);
+  if (station) lines.push(`올림픽공원역은 공연 종료 ${station.peakFrom}~${station.peakFrom + state.lastOutside.binMin}분 뒤가 가장 붐빕니다. 조금 머물다 출발하시면 여유롭습니다.`);
+  return { staff, notice: lines.join(" ") };
+}
+function renderAdvice() {
+  const a = operationAdvice(state.last);
+  $("staff").innerHTML = a.staff.length
+    ? a.staff.map((x) => `<li><b>${esc(x.where)}</b><span>종료 후 ${Math.max(0, x.from)}~${x.to}분 · 최대 ${num(x.max)}명</span></li>`).join("")
+    : "<li><b>줄이 50명 넘게 서는 곳이 없습니다.</b><span>출구마다 기본 안내만 두면 됩니다.</span></li>";
+  $("notice").textContent = a.notice;
+  state.advice = a;
+}
+$("copy-notice").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("notice").textContent); $("copy-notice").textContent = "복사했습니다"; }
+  catch { $("copy-notice").textContent = "직접 선택해 복사하세요"; }
+  setTimeout(() => ($("copy-notice").textContent = "문구 복사"), 1600);
+});
 
 // ---------------------------------------------------------------- 퇴장 재생
 // 계산 결과를 시간순으로 다시 보여 줍니다. 문별 누적 인원은 5초 단위, 대기 줄은 1분 단위 기록을 씁니다.
@@ -593,6 +655,7 @@ $("dest-inputs").addEventListener("change", (e) => {
   else if (el.dataset.k) d[el.dataset.k] = Number(el.value);
   else return;
   renderOutside();
+  renderAdvice();
   renderReport();
 });
 
@@ -752,6 +815,8 @@ function renderReport() {
     <table class="tbl kv"><tbody>
       <tr><th>핵심 병목 위치</th><td>${top[0] ? `${esc(prettyLink(top[0]["선"]))} — 최대 ${fmtWait(top[0]["최대_대기_초"])} 대기, 줄 ${num(top[0]["최대_대기_인원"])}명 → 안내 인력 우선 배치 검토` : "-"}</td></tr>
       <tr><th>비교 결과</th><td>${esc(label(cmp))}은(는) ${esc(label(base))}${Math.abs(d) < 0.05 ? "과 전원 퇴장 시간이 같습니다" : `보다 전원 퇴장이 ${Math.abs(d).toFixed(1)}분 ${d > 0 ? "늦습니다" : "빠릅니다"}`}.</td></tr>
+      <tr><th>안내 인력 우선</th><td>${(() => { const a = operationAdvice(cmp); return a.staff.length ? a.staff.map((x) => `${esc(x.where)}(종료 후 ${Math.max(0, x.from)}~${x.to}분, 최대 ${num(x.max)}명)`).join(", ") : "줄 50명 이상인 곳 없음"; })()}</td></tr>
+      <tr><th>관객 안내 문구</th><td>${esc(operationAdvice(cmp).notice)}</td></tr>
       <tr><th>병목 상위 5곳</th><td>${top.map((b) => `${esc(prettyLink(b["선"]))}(${fmtWait(b["최대_대기_초"])})`).join(", ")}</td></tr>
       <tr><th>결과 범위</th><td>${rg ? `문 폭 1.8~2.35m, 통과 속도 0.92~1.3을 바꾸면 전원 퇴장 ${Math.min(...rg).toFixed(1)}~${Math.max(...rg).toFixed(1)}분` : "계산 중"}</td></tr>
       <tr><th>공연장 밖</th><td>${esc(out)}</td></tr>

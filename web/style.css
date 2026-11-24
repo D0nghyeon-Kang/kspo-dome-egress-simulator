@@ -340,7 +340,7 @@ button.link { align-self: flex-start; background: none; border: 0; padding: 0; c
 
 /* 2차 정리: 재생 화면(.hero)과 설정 요약만 상자로 두고, 나머지는 선으로 나눈다 */
 .topbar .badge { background: none; color: var(--muted); padding: 0; font-size: 12px; border-left: 1px solid var(--line); padding-left: 12px; border-radius: 0; }
-.topbar .badge.warn { color: #8a6400; }
+.topbar .badge.warn { color: var(--muted); }
 main .card:not(.hero):not(.summary-bar):not(.plain) { background: none; border: 0; border-radius: 0; box-shadow: none; }
 main .grid3 > .card:not(.hero) { border-left: 1px solid var(--line); padding: 4px 24px 8px; }
 main .grid3 > .card:first-child { border-left: 0; padding-left: 0; }
@@ -359,3 +359,14 @@ main .grid3 > .card:first-child { border-left: 0; padding-left: 0; }
   main .grid3 > .card:first-child { border-top: 0; }
   .grid-ab > .card + .card { border-left: 0 !important; padding-left: 0 !important; border-top: 1px solid var(--line) !important; }
 }
+
+/* 운영 제안 */
+.staff { list-style: none; counter-reset: s; margin: 10px 0 6px; padding: 0; }
+.staff li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr auto; align-items: baseline; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.staff li::before { content: counter(s); color: var(--primary); font-weight: 700; }
+.staff li b { font-weight: 600; }
+.staff li span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.notice { font-size: 15px; line-height: 1.7; margin: 10px 0 14px; padding: 14px 16px; background: var(--soft); border-left: 3px solid var(--primary); max-width: 62ch; }
+.actions { margin-top: 8px; }
+.topbar h1 { display: flex; align-items: center; gap: 10px; }
+.mark { width: 24px; height: 24px; fill: none; stroke: var(--navy); stroke-width: 2; stroke-linecap: round; }
