@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
   <link rel="stylesheet" href="style.css">
+  <script type="importmap">{"imports": {"three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/"}}</script>
 </head>
 <body>
   <div class="app">
@@ -120,6 +121,16 @@
         <div class="hero card" id="hero">
           <div class="hero-map">
             <div class="sc-tabs" id="sc-tabs" role="tablist" aria-label="상황 고르기"></div>
+            <div class="view-toggle" role="group" aria-label="보기 방식">
+              <button type="button" data-view="plan" class="on" aria-pressed="true">평면도</button>
+              <button type="button" data-view="3d" aria-pressed="false">3D</button>
+            </div>
+            <div id="view3d" class="view3d" hidden>
+              <canvas aria-label="KSPO DOME 3D 모델 위 외부 문별 대기 줄"></canvas>
+              <div class="labels"></div>
+              <p class="v3-status" id="v3-status">3D 모델을 불러오는 중입니다</p>
+              <p class="v3-hint">끌어서 돌리고, 휠이나 두 손가락으로 확대합니다. 지붕은 걷어 냈고, 기둥 높이는 그 문 앞 줄의 길이입니다.</p>
+            </div>
             <svg id="plan" viewBox="0 0 520 400" role="img" aria-label="2층 평면도 위 외부 문별 퇴장 재생"></svg>
             <p class="legend"><i class="sw ok"></i>원활 · 30초 미만 <i class="sw mid"></i>주의 · 30초~2분 미만 <i class="sw bad"></i>혼잡 · 2분 이상 <i class="sw shut"></i>폐쇄</p>
           </div>

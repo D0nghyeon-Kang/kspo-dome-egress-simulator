@@ -370,3 +370,23 @@ main .grid3 > .card:first-child { border-left: 0; padding-left: 0; }
 .actions { margin-top: 8px; }
 .topbar h1 { display: flex; align-items: center; gap: 10px; }
 .mark { width: 24px; height: 24px; fill: none; stroke: var(--navy); stroke-width: 2; stroke-linecap: round; }
+
+/* 3D 보기 */
+.hero-map { position: relative; }
+.view-toggle { position: absolute; right: 0; top: 52px; z-index: 3; display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+.view-toggle button { border: 0; background: #fff; padding: 6px 14px; font-size: 13px; color: var(--muted); }
+.view-toggle button.on { background: var(--navy); color: #fff; }
+.view3d { position: relative; height: max(420px, calc(100vh - 330px)); border-radius: 10px; overflow: hidden; background: linear-gradient(#f7f8fa, #eef1f5); }
+.view3d canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.view3d canvas:active { cursor: grabbing; }
+.view3d .labels { position: absolute; inset: 0; pointer-events: none; }
+.tag3d { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 5px; background: #fff; color: var(--navy); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.tag3d.ok { background: var(--ok); color: #fff; border-color: var(--ok); }
+.tag3d.mid { background: var(--mid); color: #fff; border-color: var(--mid); }
+.tag3d.bad { background: var(--bad); color: #fff; border-color: var(--bad); }
+.tag3d.shut { background: var(--shut-bg); color: var(--muted); }
+.tag3d.sel { outline: 2px solid var(--navy); }
+.v3-status { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--muted); font-size: 14px; }
+.v3-status[hidden] { display: none; }
+.v3-hint { position: absolute; left: 12px; bottom: 10px; margin: 0; font-size: 12px; color: var(--muted); background: rgba(255,255,255,0.85); padding: 4px 8px; border-radius: 6px; max-width: calc(100% - 24px); }
+@media (max-width: 640px) { .view-toggle { top: 46px; } .view3d { height: 360px; } }

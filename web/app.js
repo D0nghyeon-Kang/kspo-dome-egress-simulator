@@ -552,27 +552,54 @@ $("pb-slider").addEventListener("input", (e) => {
   renderFrame();
 });
 
-function drawPlan() {
+// 지금 재생 시점의 문별 상태 (평면도와 3D가 같이 씀)
+function doorStates() {
   const r = state.last, closed = new Set(r.sc["닫는_문"] ?? []);
   const pb = state.pb, step = pb && pb.step < pb.n ? pb.step : null;
-  const phone = PHONE?.matches;
-  $("plan").setAttribute("viewBox", phone ? PLAN_VIEW_LARGE : PLAN.view);
-  $("plan").classList.toggle("editable", state.view === "현재");
-  $("plan").innerHTML = planMarkup((d) => {
-    if (closed.has(d)) return { cls: "shut" + (d === state.selDoor ? " sel" : ""), text: "폐쇄" };
+  const out = {};
+  for (const d of doorIds()) {
+    const sel = d === state.selDoor ? " sel" : "";
+    if (closed.has(d)) { out[d] = { cls: "shut" + sel, text: "폐쇄", q: 0 }; continue; }
     if (step === null) {
-      // 끝까지 재생한 상태: 전체 기간의 최대 대기로 색칠
-      return { cls: level(r.res.maxWait[`${d}→${OUT}`] ?? 0) + (d === state.selDoor ? " sel" : ""), text: `${num(r.res.doorCounts[d] ?? 0)}명` };
+      out[d] = { cls: level(r.res.maxWait[`${d}→${OUT}`] ?? 0) + sel, text: `${num(r.res.doorCounts[d] ?? 0)}명`, q: r.res.maxQueue[`${d}→${OUT}`] ?? 0 };
+      continue;
     }
     const q = pb.queueAt(d, step);
     const wait = pb.cap[d] ? q / pb.cap[d] : 0;
-    return {
-      cls: (q > 0.5 ? level(wait) : "idle") + (d === state.selDoor ? " sel" : ""),
-      text: `${num(pb.cum[d]?.[step] ?? 0)}명`,
-      r: 12 + Math.min(70, Math.sqrt(q) * 3.2),
-    };
-  }, { sub: true, size: phone ? "large" : "normal" });
+    out[d] = { cls: (q > 0.5 ? level(wait) : "idle") + sel, text: `${num(pb.cum[d]?.[step] ?? 0)}명`, q, r: 12 + Math.min(70, Math.sqrt(q) * 3.2) };
+  }
+  return out;
 }
+function drawPlan() {
+  const states = doorStates();
+  const phone = PHONE?.matches;
+  $("plan").setAttribute("viewBox", phone ? PLAN_VIEW_LARGE : PLAN.view);
+  $("plan").classList.toggle("editable", state.view === "현재");
+  $("plan").innerHTML = planMarkup((d) => states[d] ?? { cls: "open" }, { sub: true, size: phone ? "large" : "normal" });
+  state.v3?.update(states);
+}
+
+// 평면도 ↔ 3D 전환. 3D 모듈과 모델(약 5MB)은 처음 누를 때만 불러옵니다.
+document.querySelector(".view-toggle").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-view]");
+  if (!b) return;
+  const want3d = b.dataset.view === "3d";
+  document.querySelectorAll(".view-toggle button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
+  $("view3d").hidden = !want3d;
+  $("plan").style.display = want3d ? "none" : "";
+  if (!want3d) { state.v3?.stop(); return; }
+  if (state.v3) { state.v3.start(); state.v3.update(doorStates()); return; }
+  try {
+    const { mount } = await import("./view3d.js");
+    state.v3 = await mount($("view3d"), PLAN.doors, (f) => ($("v3-status").textContent = `3D 모델을 불러오는 중입니다 ${Math.round(f * 100)}%`));
+    $("v3-status").hidden = true;
+    state.v3.update(doorStates());
+    if (!REDUCED && !state.pb.playing) startPlayback(); // 3D가 뜨면 처음부터 한 번 재생
+  } catch (err) {
+    console.error(err);
+    $("v3-status").textContent = "이 기기에서는 3D를 띄울 수 없습니다. 평면도로 보세요.";
+  }
+});
 function pickDoor(e) {
   const g = e.target.closest("[data-door]");
   if (!g) return;
