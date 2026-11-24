@@ -38,7 +38,17 @@ export async function mount(host, doorsPx, onProgress) {
   const MODELS = window.KSPO_MODELS ?? ["models/kspodome.glb"];
   let gltf, lastErr;
   for (const url of MODELS) {
-    try { gltf = await loader.loadAsync(url, (e) => e.total && onProgress?.(e.loaded / e.total)); break; }
+    try {
+      if (url.endsWith(".b64.txt")) {
+        // 미리보기처럼 .glb 파일을 못 올리고 data: 주소도 막힌 곳: GLB를 base64 글자로 받아 직접 풉니다
+        const text = await (await fetch(url)).text();
+        const bin = Uint8Array.from(atob(text.trim()), (c) => c.charCodeAt(0));
+        gltf = await loader.parseAsync(bin.buffer, "");
+      } else {
+        gltf = await loader.loadAsync(url, (e) => e.total && onProgress?.(e.loaded / e.total));
+      }
+      break;
+    }
     catch (err) { lastErr = err; console.warn("3D 모델 불러오기 실패:", url, err); }
   }
   if (!gltf) throw lastErr;
