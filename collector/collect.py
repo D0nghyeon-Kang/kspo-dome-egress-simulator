@@ -26,6 +26,11 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+if __package__:
+    from .publish import merge_observations, publish
+else:
+    from publish import merge_observations, publish
+
 KST = timezone(timedelta(hours=9))
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "data" / "raw" / "population"
@@ -36,7 +41,7 @@ MAX_RUN_MINUTES = 320
 # 이 간격(분)마다 수집한 파일을 저장소에 커밋해 둡니다. 작업이 중간에 끊겨도 데이터가 남도록.
 COMMIT_EVERY_MINUTES = 20
 # 예약 실행이 시간대 시작보다 이만큼 일찍 와도 수집을 시작합니다.
-EARLY_START_MINUTES = 60
+EARLY_START_MINUTES = 30
 
 CSV_FIELDS = [
     "fetched_at_kst",
@@ -126,6 +131,8 @@ def to_row(data: dict, fetched_at: datetime) -> dict:
     )
     for age in (0, 10, 20, 30, 40, 50, 60, 70):
         row[f"rate_{age}"] = item.get(f"PPLTN_RATE_{age}", "")
+    if not row["ppltn_time"] or row["ppltn_min"] in ("", None) or row["ppltn_max"] in ("", None):
+        row["status"] = "empty"
     return row
 
 
@@ -144,68 +151,74 @@ def append_jsonl(path: Path, fetched_at: datetime, data: dict) -> None:
         f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
-def git_commit(label: str) -> None:
-    """수집 파일을 커밋·푸시합니다. GitHub Actions에서만 동작하고, 실패해도 수집은 계속합니다."""
-    if os.environ.get("GITHUB_ACTIONS") != "true":
-        return
-    try:
-        subprocess.run(["git", "add", str(OUT_DIR)], cwd=ROOT, check=True)
-        staged = subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=ROOT)
-        if staged.returncode == 0:
-            return
-        subprocess.run(
-            ["git", "commit", "-q", "-m", f"수집: {label} {now_kst():%m/%d %H:%M}"],
-            cwd=ROOT,
-            check=True,
-        )
-        for _ in range(3):
-            subprocess.run(["git", "pull", "-q", "--rebase", "origin", "main"], cwd=ROOT)
-            if subprocess.run(["git", "push", "-q", "origin", "HEAD:main"], cwd=ROOT).returncode == 0:
-                log("저장소에 커밋했습니다.")
-                return
-            time.sleep(5)
-        log("푸시 실패: 다음 커밋 때 다시 시도합니다.")
-    except subprocess.CalledProcessError as exc:
-        log(f"커밋 실패: {exc}")
+def collection_segments(schedule: dict):
+    for event in schedule["windows"]:
+        start, end = parse_kst(event["start"]), parse_kst(event["end"])
+        early_end = min(start + timedelta(hours=4), end)
+        yield {"label": event["label"], "segment": "early", "start": start, "end": early_end}
+        if early_end < end:
+            yield {"label": event["label"], "segment": "late",
+                   "start": start + timedelta(minutes=150), "end": end}
 
 
 def pick_window(schedule: dict, current: datetime) -> dict | None:
-    for window in schedule["windows"]:
-        start = parse_kst(window["start"]) - timedelta(minutes=EARLY_START_MINUTES)
-        end = parse_kst(window["end"])
-        if start <= current < end:
-            return window
-    return None
+    early = timedelta(minutes=EARLY_START_MINUTES)
+    eligible = (w for w in collection_segments(schedule) if w["start"] - early <= current < w["end"])
+    return max(eligible, key=lambda w: w["start"], default=None)
 
 
-def run(key: str, area: str, label: str, until: datetime, interval: int) -> int:
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    csv_path = OUT_DIR / f"{label}.csv"
-    jsonl_path = OUT_DIR / f"{label}.jsonl"
+def run(key: str, area: str, label: str, until: datetime, interval: int, segment: str | None = None) -> int:
+    on_actions = os.environ.get("GITHUB_ACTIONS") == "true"
+    if segment or on_actions:
+        run_id = os.environ.get("GITHUB_RUN_ID") or now_kst().strftime("%Y%m%dT%H%M%S%f")
+        attempt = os.environ.get("GITHUB_RUN_ATTEMPT", "1")
+        stem = OUT_DIR / "segments" / label / f"{segment or 'manual'}-{run_id}-{attempt}"
+    else:
+        stem = OUT_DIR / label
+    stem.parent.mkdir(parents=True, exist_ok=True)
+    csv_path, jsonl_path = stem.with_suffix(".csv"), stem.with_suffix(".jsonl")
+    if on_actions and os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as outputs:
+            print(f"raw_stem={stem.relative_to(ROOT)}", file=outputs)
+
+    def checkpoint():
+        if on_actions and os.environ.get("GITHUB_REF") == "refs/heads/main":
+            try:
+                publish(ROOT, OUT_DIR, label, [csv_path, jsonl_path])
+            except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
+                log(f"저장소 반영 실패 ({type(exc).__name__}) · 실행별 원본 보관")
+                return False
+        return True
     hard_stop = now_kst() + timedelta(minutes=MAX_RUN_MINUTES)
     until = min(until, hard_stop)
-    log(f"수집 시작: {label} (끝: {until:%m/%d %H:%M}, 간격 {interval}초)")
+    log(f"수집 시작: {label} {segment or 'manual'} (끝: {until:%m/%d %H:%M}, 간격 {interval}초)")
 
     ok = fail = 0
+    observed = set()
     last_commit = now_kst()
     while now_kst() < until:
         fetched_at = now_kst()
         try:
             data = fetch(key, area)
             row = to_row(data, fetched_at)
-            append_jsonl(jsonl_path, fetched_at, data)
-            ok += 1
-            log(f"{row['ppltn_time']} 인구 {row['ppltn_min']}~{row['ppltn_max']} ({row['congest_lvl']})")
+            if row["status"] == "ok":
+                append_jsonl(jsonl_path, fetched_at, data)
+                ok += 1
+                observed.add(row["ppltn_time"])
+                log(f"{row['ppltn_time']} 인구 {row['ppltn_min']}~{row['ppltn_max']} ({row['congest_lvl']})")
+            else:
+                fail += 1
+                log("유효한 인구 관측이 없는 응답")
         except Exception as exc:  # 한 번 실패해도 멈추지 않습니다.
             row = {field: "" for field in CSV_FIELDS}
             row["fetched_at_kst"] = fetched_at.strftime("%Y-%m-%d %H:%M:%S")
-            row["status"] = f"error: {str(exc).replace(key, '***')}"
+            row["status"] = f"error: {type(exc).__name__}"
             fail += 1
             log(row["status"])
         append_csv(csv_path, row)
 
         if now_kst() - last_commit >= timedelta(minutes=COMMIT_EVERY_MINUTES):
-            git_commit(label)
+            checkpoint()
             last_commit = now_kst()
 
         remaining = (until - now_kst()).total_seconds()
@@ -213,9 +226,11 @@ def run(key: str, area: str, label: str, until: datetime, interval: int) -> int:
             break
         time.sleep(min(interval, remaining))
 
-    git_commit(label)
-    log(f"수집 종료: 성공 {ok}회, 실패 {fail}회 → {csv_path.relative_to(ROOT)}")
-    return 0 if ok > 0 else 1
+    saved = checkpoint()
+    if segment and not on_actions:
+        merge_observations(OUT_DIR, label)
+    log(f"수집 종료: 고유 기준시각 {len(observed)}개, 성공 {ok}회, 실패 {fail}회 → {csv_path.relative_to(ROOT)}")
+    return 0 if ok > 0 and saved else 1
 
 
 def main() -> int:
@@ -240,11 +255,12 @@ def main() -> int:
         parser.error("--schedule 또는 --minutes 중 하나가 필요합니다.")
     schedule = json.loads(Path(args.schedule).read_text(encoding="utf-8"))
     window = pick_window(schedule, now_kst())
+    log(f"이벤트 {os.environ.get('GITHUB_EVENT_NAME', 'local')} · 예약 {os.environ.get('SCHEDULE_CRON') or '—'} · 선택 {window}")
     if window is None:
         log("지금은 수집 시간대가 아닙니다. 종료합니다.")
-        return 0
+        return 1 if os.environ.get("GITHUB_EVENT_NAME") == "schedule" else 0
     interval = args.interval or schedule.get("interval_seconds", 120)
-    return run(key, schedule.get("area", "올림픽공원"), window["label"], parse_kst(window["end"]), interval)
+    return run(key, schedule.get("area", "올림픽공원"), window["label"], window["end"], interval, window["segment"])
 
 
 if __name__ == "__main__":

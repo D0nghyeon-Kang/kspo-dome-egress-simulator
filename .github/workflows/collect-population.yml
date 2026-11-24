@@ -1,18 +1,20 @@
 name: 실시간 인구 수집
 
-# 공연일마다 자동 실행됩니다. 시간은 UTC 기준이라 한국 시간보다 9시간 빠릅니다.
-# 같은 날 두 번 예약한 것은 GitHub 예약 실행이 늦거나 빠질 때를 대비한 예비 실행입니다.
-# 앞 실행이 이미 수집 중이면 뒤 실행은 기다렸다가, 시간대가 끝났으면 바로 종료합니다.
+# UTC 예약. 앞·뒤 수집이 독립 실행되고, 실제 KST에 맞는 구간을 선택한다.
 on:
   schedule:
-    - cron: "42 10 20 11 *"     # 11/20(금) 19:42 KST  로이킴 20:00
-    - cron: "17 11 20 11 *"     # 11/20(금) 20:17 KST  예비
-    - cron: "42 8 21,28 11 *"   # 11/21·28(토) 17:42 KST  로이킴·조용필 18:00
-    - cron: "17 9 21,28 11 *"   # 예비
-    - cron: "42 7 22,29 11 *"   # 11/22·29(일) 16:42 KST  로이킴·조용필 17:00
-    - cron: "17 8 22,29 11 *"   # 예비
-    - cron: "42 9 27 11 *"      # 11/27(금) 18:42 KST  조용필 19:00
-    - cron: "17 10 27 11 *"     # 예비
+    - cron: "42 9 27 11 *"   # 11/27 18:42 KST 앞
+    - cron: "17 10 27 11 *"  # 19:17 앞 예비
+    - cron: "12 12 27 11 *"  # 21:12 뒤
+    - cron: "47 12 27 11 *"  # 21:47 뒤 예비
+    - cron: "42 8 28 11 *"   # 11/28 17:42 KST 앞
+    - cron: "17 9 28 11 *"   # 18:17 앞 예비
+    - cron: "12 11 28 11 *"  # 20:12 뒤
+    - cron: "47 11 28 11 *"  # 20:47 뒤 예비
+    - cron: "42 7 29 11 *"   # 11/29 16:42 KST 앞
+    - cron: "17 8 29 11 *"   # 17:17 앞 예비
+    - cron: "12 10 29 11 *"  # 19:12 뒤
+    - cron: "47 10 29 11 *"  # 19:47 뒤 예비
   workflow_dispatch:
     inputs:
       minutes:
@@ -22,10 +24,6 @@ on:
 
 permissions:
   contents: write
-
-concurrency:
-  group: population-collector
-  cancel-in-progress: false
 
 jobs:
   collect:
@@ -40,12 +38,25 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       - name: 수집
+        id: collect
         env:
           SEOUL_API_KEY: ${{ secrets.SEOUL_API_KEY }}
+          SCHEDULE_CRON: ${{ github.event.schedule }}
+          TEST_MINUTES: ${{ inputs.minutes }}
           TZ: Asia/Seoul
         run: |
-          if [ -n "${{ github.event.inputs.minutes }}" ]; then
-            python3 collector/collect.py --minutes "${{ github.event.inputs.minutes }}" --label test
+          if [ -n "$TEST_MINUTES" ]; then
+            python3 collector/collect.py --minutes "$TEST_MINUTES" --label test
           else
             python3 collector/collect.py --schedule collector/schedule.json
           fi
+
+      - name: 실행별 원본 보관
+        if: always() && steps.collect.outputs.raw_stem != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: population-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ steps.collect.outputs.raw_stem }}.csv
+            ${{ steps.collect.outputs.raw_stem }}.jsonl
+          if-no-files-found: error
