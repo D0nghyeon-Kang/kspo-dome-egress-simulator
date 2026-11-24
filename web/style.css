@@ -303,3 +303,37 @@ button.link { align-self: flex-start; background: none; border: 0; padding: 0; c
 #result-head { font-size: 28px; letter-spacing: -0.02em; color: var(--navy); }
 #result-sub { font-size: 15px; color: var(--ink); margin-top: 6px; }
 @media (max-width: 640px) { #result-head { font-size: 22px; } #result-sub { font-size: 14px; } }
+
+/* 상황 고르기 탭: 지도 바로 위, 밑줄로 현재 상황 표시 */
+.sc-tabs { display: flex; flex-wrap: wrap; gap: 4px 18px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.sc-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 0 9px; margin-bottom: -1px; font-size: 14px; color: var(--muted); }
+.sc-tabs button.on { color: var(--navy); font-weight: 700; border-bottom-color: var(--navy); }
+.sc-tabs button:hover { color: var(--ink); }
+.sc-tabs button[data-sc="현재"] { margin-left: auto; }
+#plan.editable .dchip { cursor: pointer; }
+#plan.editable .dchip:hover rect { stroke-width: 6; }
+.mine { border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.mine-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+.mine label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.mine select { max-width: 230px; }
+.mine input[type=number] { width: 56px; text-align: center; }
+.mine .hint { margin: 0; }
+
+/* 재생 아래는 카드 없이 선과 여백으로 */
+.kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); margin: 24px 0 8px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.kpi-row .kpi { padding: 18px 20px; border-left: 1px solid var(--line); }
+.kpi-row .kpi:first-child { border-left: 0; padding-left: 0; }
+.card.plain { background: none; border: 0; border-radius: 0; border-top: 1px solid var(--line); padding: 22px 0 8px; margin-bottom: 8px; }
+.grid2.gap16 > .card.plain { border-top: 0; }
+.grid2.gap16 { gap: 40px; }
+@media (max-width: 640px) {
+  .kpi-row { grid-template-columns: 1fr 1fr; }
+  .kpi-row .kpi { padding: 14px 12px; }
+  .kpi-row .kpi:nth-child(3) { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); }
+  .kpi-row .kpi:nth-child(4) { border-top: 1px solid var(--line); }
+  .sc-tabs { gap: 2px 14px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .sc-tabs button { white-space: nowrap; }
+  .sc-tabs button[data-sc="현재"] { margin-left: 0; }
+}
+.hero > * { min-width: 0; }
+.mine[hidden] { display: none; }

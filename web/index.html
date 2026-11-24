@@ -119,6 +119,7 @@
         </div>
         <div class="hero card" id="hero">
           <div class="hero-map">
+            <div class="sc-tabs" id="sc-tabs" role="tablist" aria-label="상황 고르기"></div>
             <svg id="plan" viewBox="0 0 520 400" role="img" aria-label="2층 평면도 위 외부 문별 퇴장 재생"></svg>
             <p class="legend"><i class="sw ok"></i>원활 · 30초 미만 <i class="sw mid"></i>주의 · 30초~2분 미만 <i class="sw bad"></i>혼잡 · 2분 이상 <i class="sw shut"></i>폐쇄</p>
           </div>
@@ -132,28 +133,38 @@
               <button type="button" id="pb-play" class="primary">재생</button>
               <input type="range" id="pb-slider" min="0" max="1" value="1" step="1" aria-label="공연 종료 후 시간">
             </div>
-            <button type="button" class="link" data-go="input">조건 바꾸기</button>
+            <div class="mine" id="mine" hidden>
+              <div class="mine-row">
+                <label>공연 배치 <select id="mine-preset"></select></label>
+              </div>
+              <div class="mine-row">
+                <label>2층 <input type="number" id="mine-d2" min="0" step="1"> 분 뒤</label>
+                <label>3층 <input type="number" id="mine-d3" min="0" step="1"> 분 뒤</label>
+              </div>
+              <p class="hint">지도에서 문을 누르면 닫히거나 다시 열리고, 바로 다시 계산합니다.</p>
+              <button type="button" class="link" data-go="input">구역을 하나씩 고르려면 좌석배치도로</button>
+            </div>
           </div>
         </div>
-        <div class="grid4" id="kpis"></div>
+        <div class="kpi-row" id="kpis"></div>
         <div class="grid2 gap16">
-          <div class="card">
+          <div class="card plain">
             <h3>병목 상위 5곳</h3>
             <table id="bottlenecks" class="tbl"><thead><tr><th>순위</th><th>출입구·구간</th><th>최대 대기</th><th>최대 줄</th></tr></thead><tbody></tbody></table>
           </div>
-          <div class="card">
+          <div class="card plain">
             <h3 id="door-detail-title">출입구 상세 정보</h3>
             <div class="grid3 mini" id="door-detail"></div>
-            <p class="hint">지도나 아래 막대에서 문을 누르면 바뀝니다.</p>
+            <p class="hint">아래 막대에서 문을 누르면 바뀝니다.</p>
           </div>
         </div>
-        <div class="card">
+        <div class="card plain">
           <h3>외부 문별 퇴장 인원</h3>
-          <p class="sub">막대를 누르면 위 지도와 상세 정보가 그 문으로 바뀝니다.</p>
+          <p class="sub">막대를 누르면 위 상세 정보가 그 문으로 바뀝니다.</p>
           <div id="door-bars" class="bars"></div>
         </div>
 
-        <div class="card">
+        <div class="card plain">
           <h3>역·주차장까지</h3>
           <p class="sub">외부 문을 나간 관객이 언제 어디에 몰리는지 보여 줍니다. 비율은 2025년 공연일 지하철 승차와 출차 기록에서, 도보 시간은 게이트마다 지도 경로로 잡았습니다. 표의 숫자를 바꾸면 바로 다시 계산합니다.</p>
           <div class="grid-outside">

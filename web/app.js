@@ -194,9 +194,10 @@ const PLAN = {
 };
 // 문 칩 크기: 기본(병목 지도) · large(출입문 선택 카드처럼 작게 보이는 곳)
 const CHIP_SIZES = {
-  normal: { W: 150, H: 72, font: 38, gap: 1 },
-  large: { W: 250, H: 120, font: 64, gap: 1.6 },
+  normal: { W: 150, H: 72, font: 38, sub: 26, gap: 1 },
+  large: { W: 250, H: 120, font: 64, sub: 40, gap: 1.6 },
 };
+const PHONE = window.matchMedia?.("(max-width: 640px)");
 function chipPos(d, gap) {
   // 게이트 묶음의 가운데 칩을 기준으로 간격만 넓힙니다.
   const [x, y] = PLAN.chips[d];
@@ -215,7 +216,7 @@ function planMarkup(chipFor, { sub = false, size = "normal" } = {}) {
     const c = chipPos(d, z.gap);
     const { cls, text, r = 12 } = chipFor(d);
     svg += `<line class="lead" x1="${c[0]}" y1="${c[1]}" x2="${p[0]}" y2="${p[1]}"/><circle class="dpt ${cls}" cx="${p[0]}" cy="${p[1]}" r="${r.toFixed(1)}"/>`;
-    svg += `<g class="dchip big ${cls}" data-door="${d}" tabindex="0" role="button"><rect x="${c[0] - W / 2}" y="${c[1] - H / 2}" width="${W}" height="${H}" rx="${H / 4.5}"/><text x="${c[0]}" y="${c[1] + (sub ? -6 : z.font * 0.36)}" style="font-size:${z.font}px">${d}</text>${sub ? `<text class="s" x="${c[0]}" y="${c[1] + 34}">${text}</text>` : ""}</g>`;
+    svg += `<g class="dchip big ${cls}" data-door="${d}" tabindex="0" role="button"><rect x="${c[0] - W / 2}" y="${c[1] - H / 2}" width="${W}" height="${H}" rx="${H / 4.5}"/><text x="${c[0]}" y="${c[1] + (sub ? -z.font * 0.15 : z.font * 0.36)}" style="font-size:${z.font}px">${d}</text>${sub ? `<text class="s" x="${c[0]}" y="${c[1] + z.sub * 1.3}" style="font-size:${z.sub}px">${text}</text>` : ""}</g>`;
   }
   return svg;
 }
@@ -309,14 +310,13 @@ $("form").addEventListener("submit", (e) => {
     state.params_used = params;
     state.last = runs["현재"];
     state.selDoor = null;
-    renderResult();
-    renderOutside();
     renderCompare();
     fillReportSelects();
     renderReport();
     state.rangePending = params; // 재생이 끊기지 않게, 비교 탭을 열 때 계산
     showTab("result");
-    if (!REDUCED) startPlayback();
+    selectScenario(state.nextView ?? "현재");
+    state.nextView = null;
   } catch (err) {
     $("error").textContent = err.message;
     console.error(err);
@@ -341,7 +341,7 @@ function renderResult() {
     ["전체 관객", `${num(r.res.total)}명`],
     ["판매 구역", excl.size ? `${ringSections().filter((s) => !excl.has(s.id)).length}구역` : "전체"],
     ["폐쇄 문", sc["닫는_문"]?.join(", ") || "없음"],
-    ["퇴장 시차", $("s-delay").textContent],
+    ["퇴장 시차", (() => { const dl = sc["구역_출발_지연_분"] ?? {}; return delayText(dl["Z2-"] ?? dl["Z2"] ?? 0, dl["Z3-"] ?? dl["Z3"] ?? 0); })()],
   ].map(([k, v]) => `<span>${k} <b>${esc(v)}</b></span>`).join("");
   // 결과를 한 문장으로: 몇 명이 몇 분 만에, 어디서 가장 오래 기다리나
   const top = r.summary["병목_상위5"][0];
@@ -351,7 +351,7 @@ function renderResult() {
   $("result-sub").textContent = top && r.maxW >= 1
     ? `가장 오래 기다리는 곳은 ${where.trim()}이고, 최대 ${fmtWait(r.maxW)} 기다립니다.`
     : "어느 문에서도 줄이 거의 생기지 않습니다.";
-  $("kpis").innerHTML = kpiCards(r).map(([t, v, u, s]) => `<div class="card kpi"><span>${t}</span><p><b>${v}</b> ${u}</p><small>${s}</small></div>`).join("");
+  $("kpis").innerHTML = kpiCards(r).map(([t, v, u, s]) => `<div class="kpi"><span>${t}</span><p><b>${v}</b> ${u}</p><small>${s}</small></div>`).join("");
 
   $("bottlenecks").tBodies[0].innerHTML = r.summary["병목_상위5"]
     .map((b, i) => `<tr><td>${i + 1}</td><td><i class="dot ${level(b["최대_대기_초"])}"></i>${esc(prettyLink(b["선"]))}</td><td>${fmtWait(b["최대_대기_초"])}</td><td>${num(b["최대_대기_인원"])}명</td></tr>`)
@@ -365,6 +365,51 @@ function renderResult() {
   drawDoorBars();
   drawDoorDetail();
 }
+
+// ---------------------------------------------------------------- 상황 고르기 (재생 화면 위)
+const VIEW_LABEL = { S0: "기본 운영", S1: "서쪽 게이트 폐쇄", S2: "3층 5분 늦게", S3: "로이킴 공연 배치", 현재: "내 조건" };
+function selectScenario(name) {
+  if (!state.runs?.[name]) name = "현재";
+  state.view = name;
+  state.last = state.runs[name];
+  state.selDoor = null;
+  $("sc-tabs").innerHTML = Object.keys(state.runs)
+    .map((n) => `<button type="button" role="tab" aria-selected="${n === name}" class="${n === name ? "on" : ""}" data-sc="${n}">${esc(VIEW_LABEL[n] ?? n)}</button>`)
+    .join("");
+  $("mine").hidden = name !== "현재";
+  syncMine();
+  renderResult();
+  renderOutside();
+  if (!REDUCED) startPlayback();
+}
+$("sc-tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-sc]");
+  if (b) selectScenario(b.dataset.sc);
+});
+function syncMine() {
+  $("mine-preset").innerHTML = $("preset").innerHTML;
+  $("mine-preset").value = $("preset").value;
+  $("mine-d2").value = $("delay2").value;
+  $("mine-d3").value = $("delay3").value;
+}
+let rerunTimer = 0;
+function rerunMine() {
+  clearTimeout(rerunTimer);
+  rerunTimer = setTimeout(() => {
+    state.nextView = "현재";
+    $("form").requestSubmit();
+  }, 250);
+}
+$("mine-preset").addEventListener("change", (e) => {
+  $("preset").value = e.target.value;
+  $("preset").dispatchEvent(new Event("change"));
+  rerunMine();
+});
+["d2", "d3"].forEach((k) => $(`mine-${k}`).addEventListener("input", (e) => {
+  $(`delay${k[1]}`).value = e.target.value;
+  updateSummary();
+  rerunMine();
+}));
 
 // ---------------------------------------------------------------- 퇴장 재생
 // 계산 결과를 시간순으로 다시 보여 줍니다. 문별 누적 인원은 5초 단위, 대기 줄은 1분 단위 기록을 씁니다.
@@ -448,7 +493,9 @@ $("pb-slider").addEventListener("input", (e) => {
 function drawPlan() {
   const r = state.last, closed = new Set(r.sc["닫는_문"] ?? []);
   const pb = state.pb, step = pb && pb.step < pb.n ? pb.step : null;
-  $("plan").setAttribute("viewBox", PLAN.view);
+  const phone = PHONE?.matches;
+  $("plan").setAttribute("viewBox", phone ? PLAN_VIEW_LARGE : PLAN.view);
+  $("plan").classList.toggle("editable", state.view === "현재");
   $("plan").innerHTML = planMarkup((d) => {
     if (closed.has(d)) return { cls: "shut" + (d === state.selDoor ? " sel" : ""), text: "폐쇄" };
     if (step === null) {
@@ -462,7 +509,7 @@ function drawPlan() {
       text: `${num(pb.cum[d]?.[step] ?? 0)}명`,
       r: 12 + Math.min(70, Math.sqrt(q) * 3.2),
     };
-  }, { sub: true });
+  }, { sub: true, size: phone ? "large" : "normal" });
 }
 function pickDoor(e) {
   const g = e.target.closest("[data-door]");
@@ -472,8 +519,18 @@ function pickDoor(e) {
   drawDoorBars();
   drawDoorDetail();
 }
-$("plan").addEventListener("click", pickDoor);
-$("plan").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickDoor(e); } });
+function planAction(e) {
+  const g = e.target.closest("[data-door]");
+  if (!g) return;
+  if (state.view !== "현재") return pickDoor(e);
+  const d = g.dataset.door;
+  state.closed.has(d) ? state.closed.delete(d) : state.closed.add(d);
+  drawDoorPicker();
+  updateSummary();
+  rerunMine();
+}
+$("plan").addEventListener("click", planAction);
+$("plan").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); planAction(e); } });
 
 function drawDoorDetail() {
   const r = state.last, d = state.selDoor, k = `${d}→${OUT}`;
@@ -712,6 +769,7 @@ $("print").addEventListener("click", () => window.print());
     $("dataset").innerHTML = state.datasets.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join("");
     $("dataset").addEventListener("change", (e) => loadDataset(e.target.value));
     await loadDataset(state.datasets[0].id);
+    state.nextView = "S0";
     $("form").requestSubmit();
   } catch (err) {
     $("error").textContent = err.message;
