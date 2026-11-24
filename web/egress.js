@@ -112,13 +112,16 @@ export function simulate(net, params, scenario = {}, maxHours = 6) {
     const w = Number(scenario["문_폭_m"]);
     net = { zones: net.zones, links: net.links.map((l) => (l.kind === "문" ? { ...l, width_m: w } : l)) };
   }
-  if ((scenario["제외_구역"]?.length ?? 0) > 0 || scenario["관객_수"]) {
+  if ((scenario["제외_구역"]?.length ?? 0) > 0 || scenario["관객_수"] != null) {
     // 공연별 판매 구역: 구역ID 'Z2-S16-P2-C05'의 둘째 칸이 제외 목록이면 0명, 관객_수가 있으면 남은 좌석에 비례 배분
     const excl = new Set(scenario["제외_구역"] ?? []);
     let zones = Object.fromEntries(Object.entries(net.zones).map(([z, n]) => [z, excl.has(z.split("-")[1]) ? 0 : n]));
-    if (scenario["관객_수"]) {
+    if (scenario["관객_수"] != null) {
+      const audience = Number(scenario["관객_수"]);
+      if (!Number.isSafeInteger(audience) || audience <= 0) throw new Error("실제 관객 수는 1명 이상의 정수로 입력하세요.");
       const tot = Object.values(zones).reduce((a, b) => a + b, 0);
-      const k = tot ? Number(scenario["관객_수"]) / tot : 0;
+      if (!tot) throw new Error("관객을 배정할 판매 좌석을 선택하세요.");
+      const k = audience / tot;
       zones = Object.fromEntries(Object.entries(zones).map(([z, n]) => [z, n * k]));
     }
     net = { zones, links: net.links };
@@ -199,12 +202,13 @@ export function simulate(net, params, scenario = {}, maxHours = 6) {
       const l = linkByPair.get(k);
       const c = cap(l);
       const name = label(k);
-      if (waiting > (maxQueue[name] ?? 0)) {
-        maxQueue[name] = waiting;
-        maxWait[name] = c > 0 ? (waiting / c) * dt : Infinity;
-      }
       const take = Math.min(waiting, c);
-      queues.set(k, waiting - take);
+      const remaining = waiting - take;
+      queues.set(k, remaining);
+      if (remaining > (maxQueue[name] ?? 0) + 1e-9) {
+        maxQueue[name] = remaining;
+        maxWait[name] = c > 0 ? (remaining / c) * dt : Infinity;
+      }
       push(arrivals, step + travel(l), [k, take]);
       passedMinute.set(k, (passedMinute.get(k) ?? 0) + take);
     }
@@ -232,7 +236,7 @@ export function simulate(net, params, scenario = {}, maxHours = 6) {
   }
   if (!finished) throw new Error(`${maxHours}시간 안에 퇴장이 끝나지 않았습니다. 폭이 0인 선이 있는지 확인하세요.`);
 
-  const finishS = outByStep.length * dt;
+  const finishS = total ? outByStep.length * dt : 0;
   const i90 = outByStep.findIndex((v) => v >= 0.9 * total);
   return {
     total,

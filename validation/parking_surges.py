@@ -24,17 +24,28 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
 DAYS = ROOT / "data" / "raw" / "data_inputs_v2" / "subway" / "day_classification_2025.csv"
+COVERAGE = ROOT / "data" / "processed" / "parking" / "monthly_entry_coverage_2025.csv"
 
 
-def surges(exits_csv: Path, ppc: float) -> pd.DataFrame:
+def surges(exits_csv: Path, ppc: float, coverage_csv: Path = COVERAGE) -> pd.DataFrame:
     e = pd.read_csv(exits_csv, parse_dates=["분"])
     per_min = e.groupby("분")["출차"].sum()
     days = pd.read_csv(DAYS, encoding="utf-8-sig")
+    covered = set()
+    periods = pd.read_csv(coverage_csv)[["시작일", "종료일"]]
+    for start, end in periods.itertuples(index=False, name=None):
+        covered.update(pd.date_range(start, end, freq="D"))
     big = days[days["구분"] == "대형 공연일"]
     rows = []
     for _, d in big.iterrows():
         day = pd.Timestamp(d["날짜"])
-        s = per_min[day + pd.Timedelta(hours=19): day + pd.Timedelta(hours=26)].resample("5min").sum()
+        last = day + pd.Timedelta(hours=26)
+        window = per_min.loc[day + pd.Timedelta(hours=19):last - pd.Timedelta(minutes=1)]
+        if day not in covered or day + pd.Timedelta(days=1) not in covered:
+            note = "부분 기록·판정 보류" if window.sum() else "출차 자료 미확인·판정 보류"
+            rows.append({"날짜": d["날짜"], "요일": d["요일"], "비고": note})
+            continue
+        s = window.resample("5min").sum()
         s = s.reindex(pd.date_range(day + pd.Timedelta(hours=19), day + pd.Timedelta(hours=26), freq="5min", inclusive="left"), fill_value=0)
         if s.sum() == 0:
             rows.append({"날짜": d["날짜"], "요일": d["요일"], "비고": "출차 자료 없음"})
@@ -59,6 +70,9 @@ def surges(exits_csv: Path, ppc: float) -> pd.DataFrame:
             # 19:00 창 시작부터 이미 늘어나 있음 → 급증이 언제 시작됐는지 알 수 없음 (정의석 표의 '급증 시작 미확인'과 같은 판정)
             rows.append({"날짜": d["날짜"], "요일": d["요일"], "비고": "급증 시작 미확인"})
             continue
+        if end_i == len(s):
+            rows.append({"날짜": d["날짜"], "요일": d["요일"], "비고": "급증 끝 미확인"})
+            continue
         win = s.iloc[start_i:end_i]
         excess = (win - b).clip(lower=0)
         cum = excess.cumsum() / excess.sum()
@@ -74,25 +88,28 @@ def surges(exits_csv: Path, ppc: float) -> pd.DataFrame:
             "바탕_5분": round(b, 1), "초과_출차_대": int(round(excess.sum())),
             "차량비율": round(excess.sum() * ppc / d["최대관람객수"], 3), "비고": "",
         })
-    return pd.DataFrame(rows)
+    columns = ["날짜", "요일", "최대관람객수", "마지막공연시간대", "공연명", "급증_시작", "급증_끝",
+               "50%_분", "90%_분", "10분_최대_출차", "바탕_5분", "초과_출차_대", "차량비율", "비고"]
+    return pd.DataFrame(rows, columns=columns)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("exits_csv")
     ap.add_argument("--ppc", type=float, default=2.5, help="차량당 인원(가정)")
+    ap.add_argument("--coverage", type=Path, default=COVERAGE, help="이 출차 원본에서 입차 기준일이 확인된 구간 CSV (시작일,종료일)")
     ap.add_argument("--out", default="results/validation/parking")
     a = ap.parse_args()
-    df = surges(Path(a.exits_csv), a.ppc)
+    df = surges(Path(a.exits_csv), a.ppc, a.coverage)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     df.to_csv(out / "show_day_surges.csv", index=False, encoding="utf-8-sig")
     ok = df[df["비고"] == ""]
     summary = {
         "대형_공연일": len(df), "급증_찾음": len(ok),
-        "중앙값": {k: float(ok[k].median()) for k in ["50%_분", "90%_분", "10분_최대_출차", "초과_출차_대", "차량비율"]},
+        "중앙값": {k: None if ok.empty else float(ok[k].median()) for k in ["50%_분", "90%_분", "10분_최대_출차", "초과_출차_대", "차량비율"]},
         "요일별_차량비율_중앙값": ok.groupby("요일")["차량비율"].median().round(3).to_dict(),
-        "10분_최대_출차_상위10%": float(ok["10분_최대_출차"].quantile(0.9)),
+        "10분_최대_출차_상위10%": None if ok.empty else float(ok["10분_최대_출차"].quantile(0.9)),
         "차량당_인원(가정)": a.ppc,
     }
     (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")

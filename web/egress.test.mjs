@@ -1,6 +1,8 @@
 // 브라우저용 계산(web/egress.js)이 파이썬 계산(model/egress.py)과 같은 결과를 내는지 확인합니다.
 // 실행: node web/egress.test.mjs   (먼저 파이썬 결과를 만듭니다: python3 web/py_reference.py)
 import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+import { outsideFlow } from "./outside.js";
 import { parseCSV, readSeats, readLinks, mergeParams, simulate, summarize } from "./egress.js";
 
 const refAll = JSON.parse(readFileSync(new URL("./py_reference.json", import.meta.url), "utf8"));
@@ -31,11 +33,23 @@ for (const [name, scenario] of Object.entries(params.scenarios)) {
   }
   const jt = js["병목_상위5"][0];
   const pt = py["병목_상위5"][0];
-  if (jt.최대_대기_초 !== pt.최대_대기_초) {
+  if (jt?.최대_대기_초 !== pt?.최대_대기_초) {
     failed++;
-    console.log(`✗ ${name} 최대 대기: JS ${jt.최대_대기_초} / Python ${pt.최대_대기_초}`);
+    console.log(`✗ ${name} 최대 대기: JS ${jt?.최대_대기_초} / Python ${pt?.최대_대기_초}`);
   }
-  if (!failed) console.log(`✓ ${ds}/${name}: 전원 퇴장 ${js["전원_퇴장_분"]}분, 90% ${js["90%_퇴장_분"]}분, 최대 대기 ${jt.최대_대기_초}초`);
+  if (!failed) console.log(`✓ ${ds}/${name}: 전원 퇴장 ${js["전원_퇴장_분"]}분, 90% ${js["90%_퇴장_분"]}분, 최대 대기 ${jt?.최대_대기_초 ?? 0}초`);
 }
 }
+const single = { zones: { Z: 1 }, links: [{ a: "Z", b: "OUT", length_m: 1, width_m: 2.35, kind: "문" }] };
+const params = mergeParams({});
+assert.deepEqual(simulate(single, params, { 동시_출발: true }).maxQueue, {});
+assert.throws(() => simulate(single, params, { 관객_수: 0 }), /1명 이상의 정수/);
+assert.equal(simulate(single, params, { 관객_수: 8041 }).total, 8041);
+const tenPeople = { dt: 5, doorOutByStep: { A: [10] } };
+const parking = outsideFlow(tenPeople, [{ id: "주차장", 비율: 100, 도보_분: 0, 차량당_인원: 2, 출구_처리량_대_분: 1 }], 1).rows[0];
+assert.equal(parking.arrival.total, 10);
+assert.equal(parking.arrival.last, 1);
+assert.equal(parking.vehicles.total, 5);
+assert.equal(parking.vehicles.last, 5);
+assert.equal(parking.vehicles.peak, 1);
 process.exit(failed ? 1 : 0);

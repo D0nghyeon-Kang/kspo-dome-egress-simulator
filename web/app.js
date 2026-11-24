@@ -101,14 +101,11 @@ function fillForm() {
   $("speed-stair").value = p.speed_mps["계단"];
   $("boundary").value = p.boundary_m;
   $("door-width").value = state.net.links.find((l) => l.kind === "문")?.width_m ?? 2.35;
-  const presets = [["all", "전 좌석 판매 (기본)", [], ""]];
-  for (const [k, sc] of Object.entries(p.scenarios)) {
-    if (!sc["제외_구역"]) continue;
-    if (k === "S3") presets.push([k, "로이킴 공연 배치 (11/20~22)", sc["제외_구역"], sc["관객_수"] ?? ""]);
-    if (k === "C1127") presets.push([k, "조용필 공연 배치 (11/27~29)", sc["제외_구역"], ""]);
-  }
-  state.presets = presets;
-  $("preset").innerHTML = presets.map(([k, name]) => `<option value="${k}">${name}</option>`).join("");
+  const presets = Object.entries(p.scenarios).filter(([, sc]) => sc["공연_프리셋"]);
+  $("preset").innerHTML = '<option value="all">전 좌석 판매 (기본)</option>' + presets
+    .map(([k, sc]) => `<option value="${esc(k)}">${esc(sc["공연_프리셋"])}</option>`).join("");
+  $("audience").value = "";
+  $("preset-note").hidden = true;
   $("zone-count").textContent = ringSections().length;
   drawSeatMap();
   drawDoorPicker();
@@ -116,9 +113,14 @@ function fillForm() {
 }
 
 $("preset").addEventListener("change", (e) => {
-  const p = state.presets.find(([k]) => k === e.target.value);
-  state.unsold = new Set(p[2]);
-  $("audience").value = p[3];
+  const sc = state.params.scenarios[e.target.value] ?? {};
+  state.unsold = new Set(sc["제외_구역"] ?? []);
+  $("audience").value = sc["관객_수"] ?? "";
+  const [start, end] = sc.premove_min ?? state.params.premove_min;
+  $("pre0").value = start;
+  $("pre1").value = end;
+  $("preset-note").textContent = sc["입력_근거"] ?? "";
+  $("preset-note").hidden = !sc["입력_근거"];
   drawSeatMap();
   updateSummary();
 });
@@ -183,6 +185,7 @@ function toggleSection(e) {
   const id = g.dataset.sec;
   state.unsold.has(id) ? state.unsold.delete(id) : state.unsold.add(id);
   $("preset").value = "all";
+  $("preset-note").hidden = true;
   drawSeatMap();
   updateSummary();
 }
@@ -246,8 +249,8 @@ function delayText(d2, d3) {
   return d2 === d3 ? (d2 ? `모두 ${d2}분 뒤` : "시차 없음") : `2층 ${d2}분 · 3층 ${d3}분`;
 }
 function updateSummary() {
-  const aud = Number($("audience").value);
-  $("s-people").textContent = `${num(aud || soldPeople())} 명`;
+  const aud = $("audience").value;
+  $("s-people").textContent = `${num(aud === "" ? soldPeople() : Number(aud))} 명`;
   $("s-zones").textContent = `${ringSections().filter((s) => !state.unsold.has(s.id)).length}구역`;
   $("s-doors").textContent = state.closed.size ? [...state.closed].join(", ") : "없음";
   $("s-delay").textContent = delayText(Number($("delay2").value), Number($("delay3").value));
@@ -258,7 +261,6 @@ function updateSummary() {
 // ---------------------------------------------------------------- 입력 → 계산 조건
 function baseParams() {
   const params = structuredClone(state.params);
-  params.premove_min = [Number($("pre0").value), Number($("pre1").value)];
   params.specific_flow = { 평지: Number($("flow-flat").value), 문: Number($("flow-flat").value), 계단: Number($("flow-stair").value) };
   params.speed_mps = { 평지: Number($("speed-flat").value), 문: Number($("speed-flat").value), 계단: Number($("speed-stair").value) };
   params.boundary_m = Number($("boundary").value);
@@ -270,11 +272,16 @@ function currentScenario() {
   const delay = {};
   if (d2) delay["Z2-"] = d2;
   if (d3) delay["Z3-"] = d3;
-  const sc = { 설명: "사용자 설정 조건" };
+  const sc = { 설명: "사용자 설정 조건", premove_min: [Number($("pre0").value), Number($("pre1").value)] };
   if (state.closed.size) sc["닫는_문"] = [...state.closed];
   if (Object.keys(delay).length) sc["구역_출발_지연_분"] = delay;
   if (state.unsold.size) sc["제외_구역"] = [...state.unsold];
-  if (Number($("audience").value)) sc["관객_수"] = Number($("audience").value);
+  if ($("audience").value !== "") sc["관객_수"] = Number($("audience").value);
+  const preset = state.params.scenarios[$("preset").value];
+  if (preset?.["입력_근거"] && preset["관객_수"] === sc["관객_수"]
+      && sc.premove_min.every((v, i) => v === (preset.premove_min ?? state.params.premove_min)[i])) {
+    sc["입력_근거"] = preset["입력_근거"];
+  }
   if (Number($("door-width").value)) sc["문_폭_m"] = Number($("door-width").value);
   if (Number($("door-flow").value)) sc["문_통과량"] = Number($("door-flow").value);
   return sc;
@@ -360,7 +367,7 @@ function renderResult() {
 
   $("bottlenecks").tBodies[0].innerHTML = r.summary["병목_상위5"]
     .map((b, i) => `<tr><td>${i + 1}</td><td><i class="dot ${level(b["최대_대기_초"])}"></i>${esc(prettyLink(b["선"]))}</td><td>${fmtWait(b["최대_대기_초"])}</td><td>${num(b["최대_대기_인원"])}명</td></tr>`)
-    .join("");
+    .join("") || '<tr><td colspan="4">계산 구간에서 대기가 발생하지 않았습니다.</td></tr>';
   const doors = doorIds();
   if (!state.selDoor) {
     const open = doors.filter((d) => !(sc["닫는_문"] ?? []).includes(d));
@@ -647,6 +654,10 @@ function drawDoorBars() {
 $("door-bars").addEventListener("click", pickDoor);
 
 function drawCurve(res, cursor = null) {
+  if (!res.total) {
+    $("curve").innerHTML = '<text x="200" y="110" text-anchor="middle">판매 좌석 0석</text>';
+    return;
+  }
   const W = 400, H = 200, L = 40, B = 26, T = 10, R = 12;
   const pts = res.outByStep;
   const maxT = Math.max(5, Math.ceil((pts.length * res.dt) / 60 / 5) * 5);
@@ -688,32 +699,41 @@ $("dest-inputs").addEventListener("change", (e) => {
 
 const DEST_COLORS = ["#3b5b92", "#7a5cc2", "#2c8a8a", "#c0702c", "#8a94a6", "#b8478a"];
 
-function renderOutside() {
-  if (!state.last || !state.outside) return;
-  const flow = outsideFlow(state.last.res, state.outside.destinations, state.outside.binMin ?? 5, state.outside.문_게이트);
-  state.lastOutside = flow;
+function drawOutsideChart(id, bins, curves) {
   const W = 640, H = 260, L = 52, B = 28, T = 10, R = 10;
-  const maxV = Math.max(1, ...flow.rows.flatMap((r) => r.series));
-  const nb = flow.bins.length;
+  const maxV = Math.max(1, ...curves.flatMap((r) => r.series));
+  const nb = bins.length;
   const x = (i) => L + ((i + 0.5) / nb) * (W - L - R);
   const y = (v) => H - B - (v / maxV) * (H - B - T);
   let svg = "";
   for (const f of [0, 0.5, 1]) svg += `<line x1="${L}" x2="${W - R}" y1="${y(f * maxV)}" y2="${y(f * maxV)}" class="grid"/><text x="${L - 6}" y="${y(f * maxV) + 4}" class="axis" text-anchor="end">${num(f * maxV)}</text>`;
-  flow.bins.forEach((m, i) => { if (i % 2 === 0) svg += `<text x="${x(i)}" y="${H - 8}" class="axis" text-anchor="middle">${m}분</text>`; });
-  flow.rows.forEach((r, k) => {
+  bins.forEach((m, i) => { if (i % 2 === 0) svg += `<text x="${x(i)}" y="${H - 8}" class="axis" text-anchor="middle">${m}분</text>`; });
+  curves.forEach((r, k) => {
     const pts = r.series.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
     svg += `<polyline points="${pts}" fill="none" stroke="${DEST_COLORS[k % DEST_COLORS.length]}" stroke-width="2"/>`;
   });
-  $("outside-chart").innerHTML = svg;
+  $(id).innerHTML = svg;
+}
+
+const timeBand = (r) => r.first == null ? "—" : `${r.first}~${r.last}분`;
+const peakBand = (r, width) => r.first == null ? "—" : `${r.peakFrom}~${r.peakFrom + width}분`;
+
+function renderOutside() {
+  if (!state.last || !state.outside) return;
+  const flow = outsideFlow(state.last.res, state.outside.destinations, state.outside.binMin ?? 5, state.outside.문_게이트);
+  state.lastOutside = flow;
+  drawOutsideChart("outside-chart", flow.bins, flow.rows.map((r) => r.arrival));
   $("outside-caption").textContent = `${flow.binMin}분 동안 도착하는 인원, 가로축은 공연이 끝난 뒤 지난 시간`;
   $("outside-legend").innerHTML = flow.rows.map((r, k) => `<span><i class="ln" style="background:${DEST_COLORS[k % DEST_COLORS.length]}"></i>${esc(r.id)}</span>`).join("");
   $("outside-table").tBodies[0].innerHTML = flow.rows
     .map((r) => {
-      const cars = r.perCar ? ` <small>(차량 약 ${num(r.total / r.perCar)}대${r.capPerMin ? `, 출구 ${r.capPerMin}대/분 · 최대 대기 ${num(r.maxQueueCars)}대` : ""})</small>` : "";
-      const peakCars = r.perCar ? ` <small>(약 ${num(r.peak / r.perCar)}대)</small>` : "";
-      return `<tr><td>${esc(r.id)}</td><td>${num(r.total)}명${cars}</td><td>${r.first ?? "-"}~${r.last ?? "-"}분</td><td>${r.peakFrom}~${r.peakFrom + flow.binMin}분</td><td>${num(r.peak)}명${peakCars}</td></tr>`;
+      const a = r.arrival;
+      return `<tr><td>${esc(r.id)}</td><td>${num(a.total)}명</td><td>${timeBand(a)}</td><td>${peakBand(a, flow.binMin)}</td><td>${num(a.peak)}명</td></tr>`;
     })
     .join("");
+  const parking = flow.rows.filter((r) => r.vehicles);
+  drawOutsideChart("parking-chart", flow.bins, parking.map((r) => r.vehicles));
+  $("parking-summary").textContent = parking.map((r) => `${r.id} · 출차 약 ${num(r.vehicles.total)}대 · 출차 시간대 ${timeBand(r.vehicles)} · 최대 ${peakBand(r.vehicles, flow.binMin)} (${num(r.vehicles.peak)}대) · 최대 대기 ${num(r.maxQueueCars)}대`).join(" / ");
 }
 
 // ---------------------------------------------------------------- ③ 비교
@@ -827,8 +847,12 @@ function renderReport() {
     ${metric("대기 인원(명)", base.maxQ, cmp.maxQ, (v) => num(v), "명")}</tbody></table>`;
   const d = (cmp.res.finishS - base.res.finishS) / 60;
   const rg = state.range?.results?.[cmp.name];
-  const out = state.lastOutside && cmp === state.last ? state.lastOutside.rows.map((r) => `${r.id} ${num(r.total)}명(최대 ${r.peakFrom}~${r.peakFrom + state.lastOutside.binMin}분)`).join(" · ") : "현재 입력 기준으로만 계산";
+  const out = state.lastOutside && cmp === state.last ? state.lastOutside.rows.map((r) => {
+    const arrival = `${r.id} 도착 ${num(r.arrival.total)}명(최대 ${peakBand(r.arrival, state.lastOutside.binMin)})`;
+    return r.vehicles ? `${arrival}, 차량 출차 약 ${num(r.vehicles.total)}대(최대 ${peakBand(r.vehicles, state.lastOutside.binMin)})` : arrival;
+  }).join(" · ") : "현재 입력 기준으로만 계산";
   const p = state.params_used;
+  const pre = cmp.sc.premove_min ?? p.premove_min;
   $("report").innerHTML = `
     <h1>KSPO DOME 퇴장 안전 시뮬레이션 보고서</h1>
     <p class="meta">분석일 ${today} · 비교 대상 ${esc(label(base))} vs ${esc(label(cmp))} · 관객 수 좌석 배치 기준 ${num(cmp.res.total)}명</p>
@@ -844,12 +868,12 @@ function renderReport() {
       <tr><th>비교 결과</th><td>${esc(label(cmp))}은(는) ${esc(label(base))}${Math.abs(d) < 0.05 ? "과 전원 퇴장 시간이 같습니다" : `보다 전원 퇴장이 ${Math.abs(d).toFixed(1)}분 ${d > 0 ? "늦습니다" : "빠릅니다"}`}.</td></tr>
       <tr><th>안내 인력 우선</th><td>${(() => { const a = operationAdvice(cmp); return a.staff.length ? a.staff.map((x) => `${esc(x.where)}(종료 후 ${Math.max(0, x.from)}~${x.to}분, 최대 ${num(x.max)}명)`).join(", ") : "줄 50명 이상인 곳 없음"; })()}</td></tr>
       <tr><th>관객 안내 문구</th><td>${esc(operationAdvice(cmp).notice)}</td></tr>
-      <tr><th>병목 상위 5곳</th><td>${top.map((b) => `${esc(prettyLink(b["선"]))}(${fmtWait(b["최대_대기_초"])})`).join(", ")}</td></tr>
+      <tr><th>병목 상위 5곳</th><td>${top.map((b) => `${esc(prettyLink(b["선"]))}(${fmtWait(b["최대_대기_초"])})`).join(", ") || "대기 없음"}</td></tr>
       <tr><th>결과 범위</th><td>${rg ? `문 폭 1.8~2.35m, 통과 속도 0.92~1.3을 바꾸면 전원 퇴장 ${Math.min(...rg).toFixed(1)}~${Math.max(...rg).toFixed(1)}분` : "계산 중"}</td></tr>
       <tr><th>공연장 밖</th><td>${esc(out)}</td></tr>
-      <tr><th>계산 기준값</th><td>출발 퍼짐 ${p.premove_min[0]}~${p.premove_min[1]}분 · 통과 속도 문 ${cmp.sc["문_통과량"] ?? p.specific_flow["문"]}, 계단 ${p.specific_flow["계단"]}명/초/m · 문 폭 ${cmp.sc["문_폭_m"] ?? 2.35}m(가정, 기관 확인 중)</td></tr>
+      <tr><th>계산 기준값</th><td>출발 퍼짐 ${pre[0]}~${pre[1]}분 · 통과 속도 문 ${cmp.sc["문_통과량"] ?? p.specific_flow["문"]}, 계단 ${p.specific_flow["계단"]}명/초/m · 문 폭 ${cmp.sc["문_폭_m"] ?? 2.35}m(추정값, 기관 회신 11/23)</td></tr>
     </tbody></table>
-    <p class="fine">문헌 기준값과 가정값으로 계산한 계획용 추정이며, 문별 실측으로 검증된 값이 아닙니다. 재해대처계획의 피난 계획 검토 자료로 활용할 수 있습니다.</p>
+    <p class="fine">${cmp.sc["입력_근거"] ? esc(cmp.sc["입력_근거"]) + " " : ""}문헌 기준값과 가정값으로 계산한 계획용 추정이며, 문별 실측으로 검증된 값이 아닙니다. 재해대처계획의 피난 계획 검토 자료로 활용할 수 있습니다.</p>
     <p class="page-foot"><span>KSPO DOME 공연 퇴장 안전 시뮬레이터</span><span>1 / 1</span></p>`;
 }
 $("print").addEventListener("click", () => window.print());

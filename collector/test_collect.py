@@ -1,6 +1,9 @@
 """수집기 기본 동작 시험. 실행: python3 -m unittest collector/test_collect.py"""
 
+import csv
 import json
+import os
+import re
 import sys
 import tempfile
 import unittest
@@ -50,13 +53,42 @@ class WindowTest(unittest.TestCase):
         self.assertIsNone(collect.pick_window(SCHEDULE, collect.parse_kst("2026-11-23T20:00")))
         self.assertIsNone(collect.pick_window(SCHEDULE, collect.parse_kst("2026-11-21T23:00")))
 
+    def test_scheduled_miss_fails(self):
+        outside = collect.parse_kst("2026-11-30T02:00")
+        with mock.patch.dict(os.environ, {"GITHUB_EVENT_NAME": "schedule", "SEOUL_API_KEY": "fixture"}), \
+                mock.patch.object(sys, "argv", ["collect", "--schedule", str(HERE / "schedule.json")]), \
+                mock.patch.object(collect, "now_kst", return_value=outside):
+            self.assertNotEqual(collect.main(), 0)
+
     def test_windows_fit_in_one_run(self):
-        for w in SCHEDULE["windows"]:
-            minutes = (collect.parse_kst(w["end"]) - collect.parse_kst(w["start"])).total_seconds() / 60
-            self.assertLessEqual(minutes, collect.MAX_RUN_MINUTES - 15, w["label"])
+        for w in collect.collection_segments(SCHEDULE):
+            minutes = (w["end"] - w["start"]) / timedelta(minutes=1)
+            self.assertLessEqual(minutes + collect.EARLY_START_MINUTES, collect.MAX_RUN_MINUTES, w["label"])
+
+    def test_november_crons_overlap_and_allow_delay(self):
+        workflow = (HERE.parent / ".github/workflows/collect-population.yml").read_text()
+        crons = re.findall(r'cron: "(\d+) (\d+) (\d+) 11 \*"', workflow)
+        self.assertEqual(len(crons), 12)
+        for m, h, d in crons:
+            when = collect.parse_kst(f"2026-11-{d}T{int(h)+9:02d}:{int(m):02d}")
+            expected = "early" if m in ("42", "17") else "late"
+            for delay in (0, 30, 90):
+                with self.subTest(when=when, delay=delay):
+                    selected = collect.pick_window(SCHEDULE, when + timedelta(minutes=delay))
+                    self.assertEqual((selected["label"], selected["segment"]), (f"11{d}_조용필", expected))
+        for event in SCHEDULE["windows"][-3:]:
+            early, late = list(collect.collection_segments({"windows": [event]}))
+            self.assertEqual(early["end"] - late["start"], timedelta(minutes=90))
+            self.assertEqual(late["end"], collect.parse_kst(event["end"]))
+            self.assertIsNone(collect.pick_window(SCHEDULE, late["end"]))
 
 
 class RunTest(unittest.TestCase):
+    def setUp(self):
+        env = mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "false"})
+        env.start()
+        self.addCleanup(env.stop)
+
     def test_run_writes_files_and_survives_errors(self):
         calls = {"n": 0}
 
@@ -79,9 +111,37 @@ class RunTest(unittest.TestCase):
             lines = (Path(tmp) / "t.csv").read_text(encoding="utf-8").splitlines()
             self.assertGreaterEqual(len(lines), 3)
             body = "\n".join(lines)
-            self.assertIn("error: HTTP 500 for ***", body)
+            self.assertIn("error: RuntimeError", body)
             self.assertNotIn("secret-key", body)
             self.assertTrue((Path(tmp) / "t.jsonl").exists())
+
+    def test_empty_response_cannot_count_as_success(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(collect, "OUT_DIR", Path(tmp)), \
+                mock.patch.object(collect, "ROOT", Path(tmp)), mock.patch.object(collect, "fetch", return_value={}), \
+                mock.patch.object(collect.time, "sleep"):
+            start = collect.now_kst()
+            ticks = (start + timedelta(seconds=i) for i in range(300))
+            with mock.patch.object(collect, "now_kst", side_effect=lambda: next(ticks)):
+                self.assertEqual(collect.run("fixture", "올림픽공원", "test", start + timedelta(seconds=20), 5), 1)
+
+    def test_overlap_keeps_latest_valid_observation_and_existing_data(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            parts = directory / "segments" / "show"
+            parts.mkdir(parents=True)
+            row = collect.to_row(SAMPLE, collect.now_kst())
+            collect.append_csv(directory / "show.csv", {**row, "ppltn_time": "2026-11-27 21:00"})
+            for name, received, value, status in [
+                ("late", "22:00:00", "8500", "ok"), ("early", "21:59:00", "8000", "ok"),
+                ("retry", "22:01:00", "", "empty"),
+            ]:
+                collect.append_csv(parts / f"{name}.csv", {**row, "ppltn_time": "2026-11-27 21:30",
+                                   "fetched_at_kst": f"2026-11-27 {received}", "ppltn_max": value, "status": status})
+            for _ in range(2):
+                self.assertEqual(collect.merge_observations(directory, "show"), 2)
+            with (directory / "show.csv").open() as f:
+                rows = list(csv.DictReader(f))
+            self.assertEqual(rows[1]["ppltn_max"], "8500")
 
 
 if __name__ == "__main__":

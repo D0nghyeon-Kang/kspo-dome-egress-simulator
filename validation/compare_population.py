@@ -108,8 +108,9 @@ def time_to(curve: list[tuple[float, float]], level: float) -> float | None:
 
 # ---------------------------------------------------------------- 계산
 
-def model_curve(data_dir: Path, scenario_name: str, walk_min: float):
-    params = egress.load_params(data_dir / "params.json")
+def model_curve(data_dir: Path, scenario_name: str, walk_min: float, params=None):
+    if params is None:
+        params = egress.load_params(data_dir / "params.json")
     scenario = params["scenarios"][scenario_name]
     res = egress.simulate(egress.load_network(data_dir), params, scenario)
     dt = params["dt_s"]
@@ -138,15 +139,17 @@ def model_frac_at(curve, minute: float) -> float:
 
 def compare(points, end: datetime, end_estimated: bool, data_dir: Path, scenario: str, walk_min: float, horizon_min: int):
     obs = observed_curve(points, end, horizon_min)
-    res, mcurve = model_curve(data_dir, scenario, walk_min)
+    params = egress.load_params(data_dir / "params.json")
+    sc = params["scenarios"][scenario]
+    res, mcurve = model_curve(data_dir, scenario, walk_min, params)
     rows = []
     for m, f, mid in obs["curve"]:
         rows.append({"종료_후_분": round(m, 1), "실측_빠진_비율": round(f, 3), "계산_빠진_비율": round(model_frac_at(mcurve, m), 3), "실측_인구_가운데": mid})
-    ocurve = [(r["종료_후_분"], r["실측_빠진_비율"]) for r in rows]
+    ocurve = [(minute, fraction) for minute, fraction, _ in obs["curve"]]
     mae = sum(abs(r["실측_빠진_비율"] - r["계산_빠진_비율"]) for r in rows) / len(rows)
 
     def rnd(x):
-        return None if x is None else round(x, 1)
+        return None if x is None else egress.round1(x)
 
     o50, o90 = time_to(ocurve, 0.5), time_to(ocurve, 0.9)
     m50, m90 = time_to(mcurve, 0.5), time_to(mcurve, 0.9)
@@ -154,6 +157,7 @@ def compare(points, end: datetime, end_estimated: bool, data_dir: Path, scenario
         "종료_시각": end.strftime(TIME_FMT),
         "종료_시각_추정": end_estimated,
         "시나리오": scenario,
+        "출발_범위_분": [0, 0] if sc.get("동시_출발") else sc.get("premove_min", params["premove_min"]),
         "공원_밖까지_도보_분(가정)": walk_min,
         "실측": {"종료_시_인구": obs["base"], "종료_후_최저_인구": obs["floor"], "빠진_인원": obs["drop"],
                  "50%_빠진_분": rnd(o50), "90%_빠진_분": rnd(o90)},
@@ -211,26 +215,36 @@ def main() -> None:
     ap.add_argument("--population", help="collector가 만든 CSV (--show 대신)")
     ap.add_argument("--end", help='공연 종료 시각 "YYYY-MM-DD HH:MM" (없으면 추정)')
     ap.add_argument("--data", default="data/processed/real")
-    ap.add_argument("--scenario", default="S0")
+    ap.add_argument("--scenario", help="공연의 기본 시나리오를 재지정 (개별 CSV 기본값 S0)")
     ap.add_argument("--walk-min", type=float, default=5.0, help="외부 문에서 공원 밖까지 걷는 시간(분, 가정)")
     ap.add_argument("--horizon-min", type=int, default=90, help="종료 후 몇 분까지 볼지")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
 
+    info = {}
     if args.show:
         args.population = args.population or str(ROOT / "data" / "raw" / "population" / f"{args.show}.csv")
         info = json.loads((Path(__file__).parent / "shows.json").read_text(encoding="utf-8")).get(args.show, {})
         args.end = args.end or info.get("종료")
     if not args.population:
         raise SystemExit("--show 또는 --population을 넣어 주세요.")
+    label = Path(args.population).stem
+    out = Path(args.out or f"results/validation/{label}")
+    scenario = args.scenario or info.get("시나리오", "S0")
+    if info.get("검증_제외_사유"):
+        summary = {"공연": args.show, "시나리오": scenario, "검증_상태": "제외", "사유": info["검증_제외_사유"]}
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+        for generated in ("compare.csv", "compare.png"):
+            (out / generated).unlink(missing_ok=True)
+        print(f"{args.show} 검증 제외 · {summary['사유']}")
+        return
     points = read_population(Path(args.population))
     if len(points) < 4:
         raise SystemExit(f"실측 데이터가 {len(points)}건뿐이라 비교할 수 없습니다.")
     end = datetime.strptime(args.end, TIME_FMT) if args.end else estimate_end(points)
-    summary, rows, mcurve = compare(points, end, not args.end, Path(args.data), args.scenario, args.walk_min, args.horizon_min)
-    label = Path(args.population).stem
-    out = Path(args.out or f"results/validation/{label}")
-    write_outputs(summary, rows, mcurve, out, f"{label} 퇴장 곡선 비교 ({args.scenario})")
+    summary, rows, mcurve = compare(points, end, not args.end, Path(args.data), scenario, args.walk_min, args.horizon_min)
+    write_outputs(summary, rows, mcurve, out, f"{label} 퇴장 곡선 비교 ({scenario})")
     print(json.dumps({k: summary[k] for k in ("종료_시각", "종료_시각_추정", "실측", "계산", "차이")}, ensure_ascii=False, indent=1))
     print(f"저장: {out}")
 

@@ -38,9 +38,10 @@
               <label class="field">공연 배치 불러오기
                 <select id="preset"></select>
               </label>
+              <p class="hint" id="preset-note" hidden></p>
               <div class="row-box">
                 <span class="pill muted" title="플로어 인원·동선은 기관 확인 중이라 아직 계산에 넣지 않습니다">플로어 (1층) · 확인 중</span>
-                <input type="number" id="audience" min="0" step="100" placeholder="실제 관객 수 (선택)">
+                <input type="number" id="audience" min="1" step="1" aria-label="실제 관객 수 (선택)" placeholder="실제 관객 수 (선택)">
               </div>
               <p class="hint">비워 두면 판매한 좌석이 모두 찬 것으로 계산합니다.</p>
               <button type="button" id="toggle-seatmap" class="ghost">구역 선택 열기 ▾</button>
@@ -199,6 +200,11 @@
             </figure>
           </div>
           <table id="outside-table" class="tbl"><thead><tr><th>목적지</th><th>도착 인원</th><th>도착 시간대</th><th>가장 붐비는 5분</th><th>그 5분 동안 도착</th></tr></thead><tbody></tbody></table>
+          <figure>
+            <figcaption>차량 출차 대수 · 공연 종료 후 5분 단위</figcaption>
+            <svg id="parking-chart" viewBox="0 0 640 260" role="img" aria-label="주차장 출구를 통과한 차량 대수"></svg>
+          </figure>
+          <p id="parking-summary" class="hint"></p>
         </div>
 
         <div class="foot-nav">
