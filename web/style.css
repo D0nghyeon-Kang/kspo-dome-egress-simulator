@@ -337,3 +337,25 @@ button.link { align-self: flex-start; background: none; border: 0; padding: 0; c
 }
 .hero > * { min-width: 0; }
 .mine[hidden] { display: none; }
+
+/* 2차 정리: 재생 화면(.hero)과 설정 요약만 상자로 두고, 나머지는 선으로 나눈다 */
+.topbar .badge { background: none; color: var(--muted); padding: 0; font-size: 12px; border-left: 1px solid var(--line); padding-left: 12px; border-radius: 0; }
+.topbar .badge.warn { color: #8a6400; }
+main .card:not(.hero):not(.summary-bar):not(.plain) { background: none; border: 0; border-radius: 0; box-shadow: none; }
+main .grid3 > .card:not(.hero) { border-left: 1px solid var(--line); padding: 4px 24px 8px; }
+main .grid3 > .card:first-child { border-left: 0; padding-left: 0; }
+#tab-input .grid3 { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 20px 0; }
+#seatmap-card, #tab-input details.card { border-bottom: 1px solid var(--line) !important; padding: 20px 0 !important; }
+#tab-compare > .card, #tab-compare .grid-ab { border-top: 1px solid var(--line); }
+#tab-compare > .card { padding: 22px 0 10px; }
+.grid-ab { padding-top: 8px; }
+.grid-ab > .card { padding: 18px 0 !important; }
+.grid-ab > .card + .card { border-left: 1px solid var(--line) !important; padding-left: 24px !important; }
+.grid-report .stack > .card { padding: 0 0 18px; border-bottom: 1px solid var(--line) !important; }
+.grid-report .stack > .card + .card { padding-top: 18px; }
+.summary-bar { position: sticky; bottom: 12px; z-index: 5; box-shadow: 0 6px 24px rgba(27, 36, 51, 0.10); }
+@media (max-width: 1100px) {
+  main .grid3 > .card:not(.hero) { border-left: 0; padding: 16px 0; border-top: 1px solid var(--line); }
+  main .grid3 > .card:first-child { border-top: 0; }
+  .grid-ab > .card + .card { border-left: 0 !important; padding-left: 0 !important; border-top: 1px solid var(--line) !important; }
+}

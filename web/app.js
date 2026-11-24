@@ -295,7 +295,7 @@ function condText(sc) {
   return parts.join(" · ");
 }
 
-const SC_TITLES = { S0: "기본 운영", S1: "출구 1곳 폐쇄", S2: "구역별 시차 퇴장", S3: "무대·관객 변화", 현재: "현재 입력" };
+const SC_TITLES = { S0: "기본 운영", S1: "서쪽 게이트 폐쇄", S2: "3층 5분 늦게 퇴장", S3: "로이킴 공연 배치", 현재: "내 조건" };
 const scTitle = (n) => SC_TITLES[n] ?? n;
 
 $("form").addEventListener("submit", (e) => {
@@ -367,7 +367,7 @@ function renderResult() {
 }
 
 // ---------------------------------------------------------------- 상황 고르기 (재생 화면 위)
-const VIEW_LABEL = { S0: "기본 운영", S1: "서쪽 게이트 폐쇄", S2: "3층 5분 늦게", S3: "로이킴 공연 배치", 현재: "내 조건" };
+const VIEW_LABEL = SC_TITLES;
 function selectScenario(name) {
   if (!state.runs?.[name]) name = "현재";
   state.view = name;
