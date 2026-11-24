@@ -134,16 +134,19 @@ export async function mount(host, doorsPx, onProgress) {
     placed.sort((a, b) => b.sy - a.sy);
     const boxes = [];
     for (const m of placed) {
-      let y = m.sy;
-      for (let guard = 0; guard < 12; guard++) {
+      // 오른쪽 위 평면도/3D 버튼과 겹칠 수 있는 이름표만 버튼 아래로 제한
+      const minY = m.sx + m.w / 2 > W - 140 ? TOP_SAFE + 22 : 26;
+      let y = Math.max(minY, m.sy), dir = -1;
+      for (let guard = 0; guard < 16; guard++) {
         const hit = boxes.find((b) => Math.abs(b.x - m.sx) < (b.w + m.w) / 2 + 4 && Math.abs(b.y - y) < 27);
         if (!hit) break;
-        y = hit.y - 27;
+        y = hit.y + dir * 27;
+        if (y < minY) { dir = 1; y = hit.y + 27; } // 위쪽 버튼 영역에 닿으면 아래로 비켜 쌓음
       }
       boxes.push({ x: m.sx, y, w: m.w });
-      // 화면 밖으로 나가거나 위쪽 평면도/3D 버튼에 가리지 않게 안쪽으로 붙잡음
+      // 화면 밖으로 나가지 않게 가로만 안쪽으로 붙잡음
       const cx = Math.min(W - m.w / 2 - 6, Math.max(m.w / 2 + 6, m.sx));
-      const cy = Math.max(TOP_SAFE + 22, y);
+      const cy = y;
       m.tag.style.transform = `translate(-50%, -100%) translate(${cx}px, ${cy}px)`;
       m.tag.style.visibility = m.hidden ? "hidden" : "visible";
     }
