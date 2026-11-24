@@ -99,10 +99,17 @@ export async function mount(host, doorsPx, onProgress) {
   resize();
 
   const v = new THREE.Vector3();
+  let dirty = true;
+  controls.addEventListener("change", () => (dirty = true));
+  new ResizeObserver(() => (dirty = true)).observe(host);
   let running = true;
   const loop = () => {
     if (!running) return;
-    controls.update();
+    // 움직임이 없으면 다시 그리지 않습니다(휴대폰 배터리·발열). 카메라 이동·기둥 변화·크기 변경 때만 그림
+    const moved = controls.update();
+    const growing = Object.values(markers).some((m) => Math.abs(m.h - m.pillar.scale.y) > 0.01);
+    if (!moved && !growing && !dirty) { requestAnimationFrame(loop); return; }
+    dirty = false;
     const W = host.clientWidth, H = host.clientHeight;
     const placed = [];
     const items = narrow
@@ -148,6 +155,7 @@ export async function mount(host, doorsPx, onProgress) {
   return {
     // states: {문ID: {cls, text, q}}  q = 지금 줄 선 인원
     update(states) {
+      dirty = true;
       for (const [d, s] of Object.entries(states)) {
         const m = markers[d];
         if (!m) continue;
