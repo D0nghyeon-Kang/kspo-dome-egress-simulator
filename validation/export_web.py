@@ -3,9 +3,10 @@
 실행 (저장소 맨 위에서):
   python3 validation/export_web.py
 
-공연마다 compare_population.py를 두 번 돌립니다.
-  - 기본 가정: 로이킴 배치(S3), 자리에서 일어나는 시간 0~10분
-  - 실측 보정: 같은 배치(R1120), 0~38분
+validation/shows.json에서 종료 시각이 있고 검증에서 빼지 않은 공연 중, 실측 CSV가 있는 공연을 모두 넣습니다.
+공연마다 compare_population.py를 두 번 돌립니다(같은 무대 배치, 출발 범위만 다름).
+  - 기본 가정: 자리에서 일어나는 시간 0~10분 (로이킴 S3, 조용필 C1127)
+  - 실측 보정: 0~38분 (로이킴 R1120에서 정한 값, 조용필은 같은 값을 그대로 쓴 R1127로 다른 공연에도 맞는지 확인)
 """
 import csv
 import json
@@ -15,8 +16,20 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SHOWS = ["1121_로이킴", "1122_로이킴"]
-RUNS = {"기본": "S3", "보정": "R1120"}
+# 공연 이름(라벨의 '_' 뒤) → (기본 시나리오, 보정 시나리오)
+RUNS = {"로이킴": ("S3", "R1120"), "조용필": ("C1127", "R1127")}
+
+
+def pick_shows() -> list[str]:
+    info = json.loads((ROOT / "validation/shows.json").read_text(encoding="utf-8"))
+    out = []
+    for label, s in info.items():
+        if label.startswith("_") or not s.get("종료") or s.get("검증_제외_사유"):
+            continue
+        if label.split("_", 1)[1] not in RUNS or not (ROOT / f"data/raw/population/{label}.csv").exists():
+            continue
+        out.append(label)
+    return out
 
 
 def run(show: str, scenario: str, out: Path) -> tuple[dict, list]:
@@ -33,9 +46,10 @@ def run(show: str, scenario: str, out: Path) -> tuple[dict, list]:
 def main() -> None:
     shows = []
     with tempfile.TemporaryDirectory() as tmp:
-        for show in SHOWS:
+        for show in pick_shows():
             entry = {"공연": show}
-            for key, sc in RUNS.items():
+            base, fit = RUNS[show.split("_", 1)[1]]
+            for key, sc in (("기본", base), ("보정", fit)):
                 summary, rows = run(show, sc, Path(tmp) / f"{show}_{key}")
                 entry["종료_시각"] = summary["종료_시각"]
                 entry["실측"] = {k: summary["실측"][k] for k in ("빠진_인원", "50%_빠진_분", "90%_빠진_분")}

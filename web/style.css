@@ -436,3 +436,8 @@ main .grid3 > .card:first-child { border-left: 0; padding-left: 0; }
   .tbl-scroll > table { min-width: 720px; }
   .a4-wrap { padding: 12px; }
 }
+
+.truth-tabs { display: flex; gap: 6px; margin: 4px 0 12px; flex-wrap: wrap; }
+.truth-tabs[hidden] { display: none; }
+.truth-tabs button { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+.truth-tabs button.on { background: var(--navy); color: #fff; border-color: var(--navy); }
