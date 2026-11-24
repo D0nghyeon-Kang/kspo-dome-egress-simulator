@@ -22,10 +22,23 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const sectionOf = (zoneId) => zoneId.split("-")[1];
 const prettyLink = (k) => {
   const [a, b] = k.split("→");
-  return b === OUT ? `${a} 외부 문` : `${a} → ${b}`;
+  if (b === OUT) return `${a} 외부 문`;
+  const corr = /^C-2-(\d+)$/;
+  if (corr.test(a) && corr.test(b)) {
+    // 복도 C-2-k: 게이트 앞 복도점은 2-2문 C-2-01, 2-3문 C-2-03, 2-1문 C-2-11 (model/make_real.py GATES)
+    const k = Number(b.slice(4)), ring = (x, y) => Math.min(Math.abs(x - y), 12 - Math.abs(x - y));
+    const gate = [[1, "북쪽 2-2문"], [3, "동쪽 2-3문"], [11, "서쪽 2-1문"]].sort((p, q) => ring(k, p[0]) - ring(k, q[0]))[0][1];
+    return `${gate}으로 가는 2층 복도`;
+  }
+  return `${a} → ${b}`;
 };
 
 function showTab(name) {
+  if ((name === "compare" || name === "report") && state.rangePending) {
+    const p = state.rangePending;
+    state.rangePending = null;
+    renderRange(p);
+  }
   document.querySelectorAll(".steps button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
   document.querySelectorAll(".tab").forEach((s) => s.classList.toggle("active", s.id === `tab-${name}`));
   window.scrollTo({ top: 0 });
@@ -189,9 +202,10 @@ const PLAN = {
 };
 // 문 칩 크기: 기본(병목 지도) · large(출입문 선택 카드처럼 작게 보이는 곳)
 const CHIP_SIZES = {
-  normal: { W: 150, H: 72, font: 38, gap: 1 },
-  large: { W: 250, H: 120, font: 64, gap: 1.6 },
+  normal: { W: 150, H: 72, font: 38, sub: 26, gap: 1 },
+  large: { W: 250, H: 120, font: 64, sub: 40, gap: 1.6 },
 };
+const PHONE = window.matchMedia?.("(max-width: 640px)");
 function chipPos(d, gap) {
   // 게이트 묶음의 가운데 칩을 기준으로 간격만 넓힙니다.
   const [x, y] = PLAN.chips[d];
@@ -208,9 +222,9 @@ function planMarkup(chipFor, { sub = false, size = "normal" } = {}) {
     const p = PLAN.doors[d];
     if (!PLAN.chips[d] || !p) continue;
     const c = chipPos(d, z.gap);
-    const { cls, text } = chipFor(d);
-    svg += `<line class="lead" x1="${c[0]}" y1="${c[1]}" x2="${p[0]}" y2="${p[1]}"/><circle class="dpt ${cls}" cx="${p[0]}" cy="${p[1]}" r="12"/>`;
-    svg += `<g class="dchip big ${cls}" data-door="${d}" tabindex="0" role="button"><rect x="${c[0] - W / 2}" y="${c[1] - H / 2}" width="${W}" height="${H}" rx="${H / 4.5}"/><text x="${c[0]}" y="${c[1] + (sub ? -6 : z.font * 0.36)}" style="font-size:${z.font}px">${d}</text>${sub ? `<text class="s" x="${c[0]}" y="${c[1] + 34}">${text}</text>` : ""}</g>`;
+    const { cls, text, r = 12 } = chipFor(d);
+    svg += `<line class="lead" x1="${c[0]}" y1="${c[1]}" x2="${p[0]}" y2="${p[1]}"/><circle class="dpt ${cls}" cx="${p[0]}" cy="${p[1]}" r="${r.toFixed(1)}"/>`;
+    svg += `<g class="dchip big ${cls}" data-door="${d}" tabindex="0" role="button"><rect x="${c[0] - W / 2}" y="${c[1] - H / 2}" width="${W}" height="${H}" rx="${H / 4.5}"/><text x="${c[0]}" y="${c[1] + (sub ? -z.font * 0.15 : z.font * 0.36)}" style="font-size:${z.font}px">${d}</text>${sub ? `<text class="s" x="${c[0]}" y="${c[1] + z.sub * 1.3}" style="font-size:${z.sub}px">${text}</text>` : ""}</g>`;
   }
   return svg;
 }
@@ -293,7 +307,7 @@ function condText(sc) {
   return parts.join(" · ");
 }
 
-const SC_TITLES = { S0: "기본 운영", S1: "출구 1곳 폐쇄", S2: "구역별 시차 퇴장", S3: "무대·관객 변화", 현재: "현재 입력" };
+const SC_TITLES = { S0: "기본 운영", S1: "서쪽 게이트 폐쇄", S2: "3층 5분 늦게 퇴장", S3: "로이킴 공연 배치", 현재: "내 조건" };
 const scTitle = (n) => SC_TITLES[n] ?? n;
 
 $("form").addEventListener("submit", (e) => {
@@ -308,13 +322,13 @@ $("form").addEventListener("submit", (e) => {
     state.params_used = params;
     state.last = runs["현재"];
     state.selDoor = null;
-    renderResult();
-    renderOutside();
     renderCompare();
     fillReportSelects();
     renderReport();
-    renderRange(params);
+    state.rangePending = params; // 재생이 끊기지 않게, 비교 탭을 열 때 계산
     showTab("result");
+    selectScenario(state.nextView ?? "현재");
+    state.nextView = null;
   } catch (err) {
     $("error").textContent = err.message;
     console.error(err);
@@ -339,9 +353,17 @@ function renderResult() {
     ["전체 관객", `${num(r.res.total)}명`],
     ["판매 구역", excl.size ? `${ringSections().filter((s) => !excl.has(s.id)).length}구역` : "전체"],
     ["폐쇄 문", sc["닫는_문"]?.join(", ") || "없음"],
-    ["퇴장 시차", $("s-delay").textContent],
+    ["퇴장 시차", (() => { const dl = sc["구역_출발_지연_분"] ?? {}; return delayText(dl["Z2-"] ?? dl["Z2"] ?? 0, dl["Z3-"] ?? dl["Z3"] ?? 0); })()],
   ].map(([k, v]) => `<span>${k} <b>${esc(v)}</b></span>`).join("");
-  $("kpis").innerHTML = kpiCards(r).map(([t, v, u, s]) => `<div class="card kpi"><span>${t}</span><p><b>${v}</b> ${u}</p><small>${s}</small></div>`).join("");
+  // 결과를 한 문장으로: 몇 명이 몇 분 만에, 어디서 가장 오래 기다리나
+  const top = r.summary["병목_상위5"][0];
+  const side = (d) => ({ "2-1문": "서쪽", "2-2문": "북쪽", "2-3문": "동쪽" })[state.outside?.문_게이트?.[d]] ?? "";
+  const where = top ? (top["선"].endsWith(`→${OUT}`) ? `${side(top["선"].split("→")[0])} ${top["선"].split("→")[0]} 문` : prettyLink(top["선"])) : "";
+  $("result-head").textContent = `${num(r.res.total)}명이 ${(r.res.finishS / 60).toFixed(1)}분 만에 모두 빠져나갑니다`;
+  $("result-sub").textContent = top && r.maxW >= 1
+    ? `가장 오래 기다리는 곳은 ${where.trim()}이고, 최대 ${fmtWait(r.maxW)} 기다립니다.`
+    : "어느 문에서도 줄이 거의 생기지 않습니다.";
+  $("kpis").innerHTML = kpiCards(r).map(([t, v, u, s]) => `<div class="kpi"><span>${t}</span><p><b>${v}</b> ${u}</p><small>${s}</small></div>`).join("");
 
   $("bottlenecks").tBodies[0].innerHTML = r.summary["병목_상위5"]
     .map((b, i) => `<tr><td>${i + 1}</td><td><i class="dot ${level(b["최대_대기_초"])}"></i>${esc(prettyLink(b["선"]))}</td><td>${fmtWait(b["최대_대기_초"])}</td><td>${num(b["최대_대기_인원"])}명</td></tr>`)
@@ -351,20 +373,240 @@ function renderResult() {
     const open = doors.filter((d) => !(sc["닫는_문"] ?? []).includes(d));
     state.selDoor = open.sort((a, b) => (r.res.maxWait[`${b}→${OUT}`] ?? 0) - (r.res.maxWait[`${a}→${OUT}`] ?? 0))[0] ?? doors[0];
   }
-  drawPlan();
-  drawCurve(r.res);
+  buildPlayback(r);
   drawDoorBars();
   drawDoorDetail();
 }
 
-function drawPlan() {
-  const r = state.last, closed = new Set(r.sc["닫는_문"] ?? []);
-  $("plan").setAttribute("viewBox", PLAN.view);
-  $("plan").innerHTML = planMarkup((d) => ({
-    cls: (closed.has(d) ? "shut" : level(r.res.maxWait[`${d}→${OUT}`] ?? 0)) + (d === state.selDoor ? " sel" : ""),
-    text: closed.has(d) ? "폐쇄" : `${num(r.res.doorCounts[d] ?? 0)}명`,
-  }), { sub: true });
+// ---------------------------------------------------------------- 상황 고르기 (재생 화면 위)
+const VIEW_LABEL = SC_TITLES;
+function selectScenario(name) {
+  if (!state.runs?.[name]) name = "현재";
+  state.view = name;
+  state.last = state.runs[name];
+  state.selDoor = null;
+  $("sc-tabs").innerHTML = Object.keys(state.runs)
+    .map((n) => `<button type="button" role="tab" aria-selected="${n === name}" class="${n === name ? "on" : ""}" data-sc="${n}">${esc(VIEW_LABEL[n] ?? n)}</button>`)
+    .join("");
+  $("mine").hidden = name !== "현재";
+  syncMine();
+  renderResult();
+  renderOutside();
+  renderAdvice();
+  if (!REDUCED) startPlayback();
 }
+$("sc-tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-sc]");
+  if (b) selectScenario(b.dataset.sc);
+});
+function syncMine() {
+  $("mine-preset").innerHTML = $("preset").innerHTML;
+  $("mine-preset").value = $("preset").value;
+  $("mine-d2").value = $("delay2").value;
+  $("mine-d3").value = $("delay3").value;
+}
+let rerunTimer = 0;
+function rerunMine() {
+  clearTimeout(rerunTimer);
+  rerunTimer = setTimeout(() => {
+    state.nextView = "현재";
+    $("form").requestSubmit();
+  }, 250);
+}
+$("mine-preset").addEventListener("change", (e) => {
+  $("preset").value = e.target.value;
+  $("preset").dispatchEvent(new Event("change"));
+  rerunMine();
+});
+["d2", "d3"].forEach((k) => $(`mine-${k}`).addEventListener("input", (e) => {
+  $(`delay${k[1]}`).value = e.target.value;
+  updateSummary();
+  rerunMine();
+}));
+
+// ---------------------------------------------------------------- 운영 제안: 안내 인력·관객 안내
+const GATE_NAME = { "2-1문": "서쪽 2-1문", "2-2문": "북쪽 2-2문", "2-3문": "동쪽 2-3문" };
+const QUEUE_LINE = 50; // 이 이상 줄이 서는 곳을 안내 인력 우선 대상으로
+function queueWindows(res) {
+  const w = {};
+  for (const t of res.timeline) {
+    if (t.대기_인원 < QUEUE_LINE) continue;
+    const x = (w[t.선] ??= { from: t.분, to: t.분, max: 0 });
+    x.from = Math.min(x.from, t.분);
+    x.to = Math.max(x.to, t.분);
+    x.max = Math.max(x.max, t.대기_인원);
+  }
+  return Object.entries(w).sort((a, b) => b[1].max - a[1].max);
+}
+function gateLoads(r) {
+  const g = {};
+  const closed = new Set(r.sc["닫는_문"] ?? []);
+  for (const [d, gate] of Object.entries(state.outside?.문_게이트 ?? {})) {
+    const x = (g[gate] ??= { people: 0, wait: 0, open: 0 });
+    x.people += r.res.doorCounts[d] ?? 0;
+    if (!closed.has(d)) { x.open++; x.wait = Math.max(x.wait, r.res.maxWait[`${d}→${OUT}`] ?? 0); }
+  }
+  return g;
+}
+function operationAdvice(r) {
+  const wins = queueWindows(r.res).slice(0, 4);
+  const staff = wins.map(([k, x]) => ({ where: prettyLink(k), from: x.from - 1, to: x.to, max: Math.round(x.max) }));
+  const loads = Object.entries(gateLoads(r)).filter(([, x]) => x.open > 0);
+  loads.sort((a, b) => a[1].wait - b[1].wait);
+  const calm = loads[0], busy = loads[loads.length - 1];
+  const station = state.lastOutside?.rows?.find((x) => x.id.startsWith("올림픽공원역"));
+  const lines = [];
+  if (busy && calm && busy[1].wait - calm[1].wait >= 20) {
+    lines.push(`공연이 끝나면 ${GATE_NAME[busy[0]] ?? busy[0]}이 가장 붐빕니다. 그쪽 좌석이라도 ${GATE_NAME[calm[0]] ?? calm[0]}으로 나가시면 덜 기다립니다.`);
+  } else {
+    lines.push("공연이 끝나면 가장 가까운 출구를 이용해 주세요. 출구마다 혼잡이 비슷합니다.");
+  }
+  const closed = r.sc["닫는_문"] ?? [];
+  if (closed.length) lines.push(`오늘은 ${closed.join(", ")} 출구를 이용할 수 없습니다.`);
+  if (station) lines.push(`올림픽공원역은 공연 종료 ${station.peakFrom}~${station.peakFrom + state.lastOutside.binMin}분 뒤가 가장 붐빕니다. 조금 머물다 출발하시면 여유롭습니다.`);
+  return { staff, notice: lines.join(" ") };
+}
+function renderAdvice() {
+  const a = operationAdvice(state.last);
+  $("staff").innerHTML = a.staff.length
+    ? a.staff.map((x) => `<li><b>${esc(x.where)}</b><span>종료 후 ${Math.max(0, x.from)}~${x.to}분 · 최대 ${num(x.max)}명</span></li>`).join("")
+    : "<li><b>줄이 50명 넘게 서는 곳이 없습니다.</b><span>출구마다 기본 안내만 두면 됩니다.</span></li>";
+  $("notice").textContent = a.notice;
+  state.advice = a;
+}
+$("copy-notice").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("notice").textContent); $("copy-notice").textContent = "복사했습니다"; }
+  catch { $("copy-notice").textContent = "직접 선택해 복사하세요"; }
+  setTimeout(() => ($("copy-notice").textContent = "문구 복사"), 1600);
+});
+
+// ---------------------------------------------------------------- 퇴장 재생
+// 계산 결과를 시간순으로 다시 보여 줍니다. 문별 누적 인원은 5초 단위, 대기 줄은 1분 단위 기록을 씁니다.
+const REDUCED = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+function buildPlayback(r) {
+  stopPlayback();
+  const res = r.res, n = res.outByStep.length;
+  const cum = {};
+  for (const [d, arr] of Object.entries(res.doorOutByStep ?? {})) {
+    let c = 0;
+    cum[d] = Array.from({ length: n }, (_, i) => (c += arr[i] ?? 0));
+  }
+  const qMin = {}; // 선 → 분별 대기 인원
+  for (const t of res.timeline) (qMin[t.선] ??= [])[t.분] = t.대기_인원;
+  const cap = {}; // 문 → 초당 통과 인원 (최대 줄 ÷ 최대 대기)
+  for (const d of doorIds()) {
+    const k = `${d}→${OUT}`;
+    if (res.maxWait[k] > 0) cap[d] = res.maxQueue[k] / res.maxWait[k];
+  }
+  const minuteOf = (step) => Math.max(1, Math.ceil(((step + 1) * res.dt) / 60));
+  state.pb = {
+    n, step: n, playing: false, raf: 0, cum, cap,
+    queueAt: (d, step) => qMin[`${d}→${OUT}`]?.[minuteOf(step)] ?? 0,
+    hotAt: (step) => {
+      const m = minuteOf(step);
+      let best = null;
+      for (const [k, arr] of Object.entries(qMin)) if ((arr[m] ?? 0) > (best?.[1] ?? 0.5)) best = [k, arr[m]];
+      return best;
+    },
+  };
+  const sl = $("pb-slider");
+  sl.max = String(n);
+  sl.value = String(n);
+  renderFrame();
+}
+function renderFrame() {
+  const pb = state.pb, r = state.last, res = r.res;
+  const step = Math.min(pb.step, pb.n - 1), live = pb.step < pb.n;
+  const sec = live ? (step + 1) * res.dt : res.finishS;
+  $("pb-time").textContent = `${Math.floor(sec / 60)}분 ${String(Math.round(sec % 60)).padStart(2, "0")}초`;
+  const out = live ? res.outByStep[step] : res.total;
+  $("pb-out").textContent = num(out);
+  $("pb-of").textContent = `명이 문을 나섰습니다 (전체 ${num(res.total)}명)`;
+  $("pb-fill").style.width = `${res.total ? (out / res.total) * 100 : 0}%`;
+  const hot = live ? pb.hotAt(step) : null;
+  $("pb-hot").innerHTML = live
+    ? hot ? `지금 가장 긴 줄: <b>${esc(prettyLink(hot[0]))}</b> ${num(hot[1])}명` : "지금 줄 선 곳 없음"
+    : `가장 오래 기다린 곳: <b>${esc(prettyLink(r.summary["병목_상위5"][0]?.["선"] ?? "-"))}</b> ${fmtWait(r.maxW)}`;
+  $("pb-slider").value = String(pb.step);
+  $("pb-play").textContent = pb.playing ? "멈춤" : pb.step >= pb.n ? "처음부터 재생" : "이어서 재생";
+  drawPlan();
+  drawCurve(res, live ? step : null);
+}
+function stopPlayback() {
+  if (state.pb?.raf) cancelAnimationFrame(state.pb.raf);
+  if (state.pb) { state.pb.playing = false; state.pb.raf = 0; }
+}
+function startPlayback() {
+  const pb = state.pb;
+  if (pb.step >= pb.n) pb.step = 0;
+  pb.playing = true;
+  const total = 12000; // 끝까지 약 12초
+  const startStep = pb.step, t0 = performance.now();
+  const tick = (now) => {
+    if (!pb.playing) return;
+    pb.step = Math.min(pb.n, startStep + Math.floor(((now - t0) / total) * pb.n));
+    renderFrame();
+    if (pb.step >= pb.n) { pb.playing = false; renderFrame(); return; }
+    pb.raf = requestAnimationFrame(tick);
+  };
+  pb.raf = requestAnimationFrame(tick);
+  renderFrame();
+}
+$("pb-play").addEventListener("click", () => (state.pb.playing ? (stopPlayback(), renderFrame()) : startPlayback()));
+$("pb-slider").addEventListener("input", (e) => {
+  stopPlayback();
+  state.pb.step = Number(e.target.value);
+  renderFrame();
+});
+
+// 지금 재생 시점의 문별 상태 (평면도와 3D가 같이 씀)
+function doorStates() {
+  const r = state.last, closed = new Set(r.sc["닫는_문"] ?? []);
+  const pb = state.pb, step = pb && pb.step < pb.n ? pb.step : null;
+  const out = {};
+  for (const d of doorIds()) {
+    const sel = d === state.selDoor ? " sel" : "";
+    if (closed.has(d)) { out[d] = { cls: "shut" + sel, text: "폐쇄", q: 0 }; continue; }
+    if (step === null) {
+      out[d] = { cls: level(r.res.maxWait[`${d}→${OUT}`] ?? 0) + sel, text: `${num(r.res.doorCounts[d] ?? 0)}명`, q: r.res.maxQueue[`${d}→${OUT}`] ?? 0 };
+      continue;
+    }
+    const q = pb.queueAt(d, step);
+    const wait = pb.cap[d] ? q / pb.cap[d] : 0;
+    out[d] = { cls: (q > 0.5 ? level(wait) : "idle") + sel, text: `${num(pb.cum[d]?.[step] ?? 0)}명`, q, r: 12 + Math.min(70, Math.sqrt(q) * 3.2) };
+  }
+  return out;
+}
+function drawPlan() {
+  const states = doorStates();
+  const phone = PHONE?.matches;
+  $("plan").setAttribute("viewBox", phone ? PLAN_VIEW_LARGE : PLAN.view);
+  $("plan").classList.toggle("editable", state.view === "현재");
+  $("plan").innerHTML = planMarkup((d) => states[d] ?? { cls: "open" }, { sub: true, size: phone ? "large" : "normal" });
+  state.v3?.update(states);
+}
+
+// 평면도 ↔ 3D 전환. 3D 모듈과 모델(약 5MB)은 처음 누를 때만 불러옵니다.
+document.querySelector(".view-toggle").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-view]");
+  if (!b) return;
+  const want3d = b.dataset.view === "3d";
+  document.querySelectorAll(".view-toggle button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
+  $("view3d").hidden = !want3d;
+  $("plan").style.display = want3d ? "none" : "";
+  if (!want3d) { state.v3?.stop(); return; }
+  if (state.v3) { state.v3.start(); state.v3.update(doorStates()); return; }
+  try {
+    const { mount } = await import("./view3d.js");
+    state.v3 = await mount($("view3d"), PLAN.doors, (f) => ($("v3-status").textContent = `3D 모델을 불러오는 중입니다 ${Math.round(f * 100)}%`));
+    $("v3-status").hidden = true;
+    state.v3.update(doorStates());
+    if (!REDUCED && !state.pb.playing) startPlayback(); // 3D가 뜨면 처음부터 한 번 재생
+  } catch (err) {
+    console.error(err);
+    $("v3-status").textContent = "이 기기에서는 3D를 띄울 수 없습니다. 평면도로 보세요.";
+  }
+});
 function pickDoor(e) {
   const g = e.target.closest("[data-door]");
   if (!g) return;
@@ -373,8 +615,18 @@ function pickDoor(e) {
   drawDoorBars();
   drawDoorDetail();
 }
-$("plan").addEventListener("click", pickDoor);
-$("plan").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickDoor(e); } });
+function planAction(e) {
+  const g = e.target.closest("[data-door]");
+  if (!g) return;
+  if (state.view !== "현재") return pickDoor(e);
+  const d = g.dataset.door;
+  state.closed.has(d) ? state.closed.delete(d) : state.closed.add(d);
+  drawDoorPicker();
+  updateSummary();
+  rerunMine();
+}
+$("plan").addEventListener("click", planAction);
+$("plan").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); planAction(e); } });
 
 function drawDoorDetail() {
   const r = state.last, d = state.selDoor, k = `${d}→${OUT}`;
@@ -401,12 +653,12 @@ function drawDoorBars() {
 }
 $("door-bars").addEventListener("click", pickDoor);
 
-function drawCurve(res) {
+function drawCurve(res, cursor = null) {
   if (!res.total) {
     $("curve").innerHTML = '<text x="200" y="110" text-anchor="middle">판매 좌석 0석</text>';
     return;
   }
-  const W = 400, H = 220, L = 40, B = 26, T = 10, R = 12;
+  const W = 400, H = 200, L = 40, B = 26, T = 10, R = 12;
   const pts = res.outByStep;
   const maxT = Math.max(5, Math.ceil((pts.length * res.dt) / 60 / 5) * 5);
   const x = (m) => L + (m / maxT) * (W - L - R);
@@ -419,6 +671,11 @@ function drawCurve(res) {
   svg += `<polyline points="${line}" class="curve"/>`;
   const t90 = res.t90S / 60;
   svg += `<line x1="${x(t90)}" x2="${x(t90)}" y1="${y(0)}" y2="${y(0.9)}" class="mark"/><text x="${x(t90) + 4}" y="${y(0.9) - 4}" class="axis">90% ${t90.toFixed(1)}분</text>`;
+  if (cursor !== null && cursor >= 0 && cursor < pts.length && res.total > 0) {
+    const cx = x(((cursor + 1) * res.dt) / 60), cy = y(pts[cursor] / res.total);
+    svg += `<polyline points="${[`${x(0)},${y(0)}`, ...pts.slice(0, cursor + 1).map((v, i) => `${x(((i + 1) * res.dt) / 60).toFixed(1)},${y(v / res.total).toFixed(1)}`)].join(" ")}" class="curve-live"/>`;
+    svg += `<line x1="${cx}" x2="${cx}" y1="${T}" y2="${H - B}" class="cursor"/><circle cx="${cx}" cy="${cy}" r="4.5" class="cursor-dot"/>`;
+  }
   $("curve").innerHTML = svg;
 }
 
@@ -436,6 +693,7 @@ $("dest-inputs").addEventListener("change", (e) => {
   else if (el.dataset.k) d[el.dataset.k] = Number(el.value);
   else return;
   renderOutside();
+  renderAdvice();
   renderReport();
 });
 
@@ -608,10 +866,12 @@ function renderReport() {
     <table class="tbl kv"><tbody>
       <tr><th>핵심 병목 위치</th><td>${top[0] ? `${esc(prettyLink(top[0]["선"]))} — 최대 ${fmtWait(top[0]["최대_대기_초"])} 대기, 줄 ${num(top[0]["최대_대기_인원"])}명 → 안내 인력 우선 배치 검토` : "-"}</td></tr>
       <tr><th>비교 결과</th><td>${esc(label(cmp))}은(는) ${esc(label(base))}${Math.abs(d) < 0.05 ? "과 전원 퇴장 시간이 같습니다" : `보다 전원 퇴장이 ${Math.abs(d).toFixed(1)}분 ${d > 0 ? "늦습니다" : "빠릅니다"}`}.</td></tr>
+      <tr><th>안내 인력 우선</th><td>${(() => { const a = operationAdvice(cmp); return a.staff.length ? a.staff.map((x) => `${esc(x.where)}(종료 후 ${Math.max(0, x.from)}~${x.to}분, 최대 ${num(x.max)}명)`).join(", ") : "줄 50명 이상인 곳 없음"; })()}</td></tr>
+      <tr><th>관객 안내 문구</th><td>${esc(operationAdvice(cmp).notice)}</td></tr>
       <tr><th>병목 상위 5곳</th><td>${top.map((b) => `${esc(prettyLink(b["선"]))}(${fmtWait(b["최대_대기_초"])})`).join(", ") || "대기 없음"}</td></tr>
       <tr><th>결과 범위</th><td>${rg ? `문 폭 1.8~2.35m, 통과 속도 0.92~1.3을 바꾸면 전원 퇴장 ${Math.min(...rg).toFixed(1)}~${Math.max(...rg).toFixed(1)}분` : "계산 중"}</td></tr>
       <tr><th>공연장 밖</th><td>${esc(out)}</td></tr>
-      <tr><th>계산 기준값</th><td>출발 퍼짐 ${pre[0]}~${pre[1]}분 · 통과 속도 문 ${cmp.sc["문_통과량"] ?? p.specific_flow["문"]}, 계단 ${p.specific_flow["계단"]}명/초/m · 문 폭 ${cmp.sc["문_폭_m"] ?? 2.35}m(가정, 기관 확인 중)</td></tr>
+      <tr><th>계산 기준값</th><td>출발 퍼짐 ${pre[0]}~${pre[1]}분 · 통과 속도 문 ${cmp.sc["문_통과량"] ?? p.specific_flow["문"]}, 계단 ${p.specific_flow["계단"]}명/초/m · 문 폭 ${cmp.sc["문_폭_m"] ?? 2.35}m(추정값, 기관 회신 11/23)</td></tr>
     </tbody></table>
     <p class="fine">${cmp.sc["입력_근거"] ? esc(cmp.sc["입력_근거"]) + " " : ""}문헌 기준값과 가정값으로 계산한 계획용 추정이며, 문별 실측으로 검증된 값이 아닙니다. 재해대처계획의 피난 계획 검토 자료로 활용할 수 있습니다.</p>
     <p class="page-foot"><span>KSPO DOME 공연 퇴장 안전 시뮬레이터</span><span>1 / 1</span></p>`;
@@ -625,8 +885,8 @@ $("print").addEventListener("click", () => window.print());
     $("dataset").innerHTML = state.datasets.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join("");
     $("dataset").addEventListener("change", (e) => loadDataset(e.target.value));
     await loadDataset(state.datasets[0].id);
+    state.nextView = "S0";
     $("form").requestSubmit();
-    showTab("input");
   } catch (err) {
     $("error").textContent = err.message;
     console.error(err);
