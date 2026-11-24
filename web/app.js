@@ -933,6 +933,9 @@ async function renderTruth() {
     state.nextView = "S0";
     $("form").requestSubmit();
     renderTruth();
+    // 넓은 화면에서는 첫 화면을 3D로 엽니다(모델 4.9MB). 휴대폰·움직임 줄이기 설정·WebGL 없음이면 평면도 그대로
+    const gl = (() => { try { return !!document.createElement("canvas").getContext("webgl2"); } catch { return false; } })();
+    if (gl && !REDUCED && window.matchMedia("(min-width: 900px)").matches) document.querySelector('.view-toggle [data-view="3d"]').click();
   } catch (err) {
     $("error").textContent = err.message;
     console.error(err);

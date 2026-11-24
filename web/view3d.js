@@ -112,9 +112,9 @@ export async function mount(host, doorsPx, onProgress) {
     for (const m of placed) {
       let y = m.sy;
       for (let guard = 0; guard < 12; guard++) {
-        const hit = boxes.find((b) => Math.abs(b.x - m.sx) < (b.w + m.w) / 2 + 4 && Math.abs(b.y - y) < 24);
+        const hit = boxes.find((b) => Math.abs(b.x - m.sx) < (b.w + m.w) / 2 + 4 && Math.abs(b.y - y) < 27);
         if (!hit) break;
-        y = hit.y - 24;
+        y = hit.y - 27;
       }
       boxes.push({ x: m.sx, y, w: m.w });
       // 화면 밖으로 나가거나 위쪽 평면도/3D 버튼에 가리지 않게 안쪽으로 붙잡음
