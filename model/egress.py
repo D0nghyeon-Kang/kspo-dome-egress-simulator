@@ -178,13 +178,22 @@ def simulate(net: Network, params: dict, scenario: dict | None = None, max_hours
         # 확인 안 된 외부 문 폭을 바꿔 보는 민감도 시나리오: 종류가 '문'인 선의 폭을 모두 이 값으로
         w = float(scenario["문_폭_m"])
         net = Network(net.zones, [Link(l.a, l.b, l.length_m, w, l.kind) if l.kind == "문" else l for l in net.links])
-    if scenario.get("제외_구역") or scenario.get("관객_수"):
+    if scenario.get("제외_구역") or "관객_수" in scenario:
         # 공연별 판매 구역: 구역ID 'Z2-S16-P2-C05'의 둘째 칸(S16)이 제외 목록이면 0명, 관객_수가 있으면 남은 좌석에 비례 배분
         excl = set(scenario.get("제외_구역", []))
-        zones = {z: (0.0 if z.split("-")[1] in excl else n) for z, n in net.zones.items()}
-        if scenario.get("관객_수"):
+        zones = dict(net.zones)
+        for zone in zones:
+            section = zone.split("-", 2)
+            if len(section) > 1 and section[1] in excl:
+                zones[zone] = 0.0
+        if "관객_수" in scenario:
+            audience = float(scenario["관객_수"])
+            if not audience.is_integer() or audience <= 0:
+                raise ValueError("실제 관객 수는 1명 이상의 정수로 입력하세요.")
             tot = sum(zones.values())
-            k = float(scenario["관객_수"]) / tot if tot else 0.0
+            if not tot:
+                raise ValueError("관객을 배정할 판매 좌석을 선택하세요.")
+            k = audience / tot
             zones = {z: n * k for z, n in zones.items()}
         net = Network(zones, net.links)
     if "문_통과량" in scenario:
@@ -257,11 +266,12 @@ def simulate(net: Network, params: dict, scenario: dict | None = None, max_hours
                 continue
             link = link_by_pair[pair]
             cap = cap_per_step(link)
-            if waiting > max_queue[name(pair)]:
-                max_queue[name(pair)] = waiting
-                max_wait[name(pair)] = waiting / cap * dt if cap > 0 else math.inf
             take = min(waiting, cap)
-            queues[pair] = waiting - take
+            remaining = waiting - take
+            queues[pair] = remaining
+            if remaining > max_queue.get(name(pair), 0.0) + 1e-9:
+                max_queue[name(pair)] = remaining
+                max_wait[name(pair)] = remaining / cap * dt if cap > 0 else math.inf
             arrivals[step + travel_steps(link)].append((pair, take))
             passed_minute[pair] += take
         done += out_now
@@ -284,7 +294,7 @@ def simulate(net: Network, params: dict, scenario: dict | None = None, max_hours
     else:
         raise RuntimeError(f"{max_hours}시간 안에 퇴장이 끝나지 않았습니다. 폭이 0인 선이 있는지 확인하세요.")
 
-    finish_s = len(out_by_step) * dt
+    finish_s = len(out_by_step) * dt if total else 0.0
     t90_s = next((i + 1) * dt for i, v in enumerate(out_by_step) if v >= 0.9 * total) if total else 0.0
     return Result(
         total_people=total,
@@ -308,6 +318,10 @@ def round1(x: float) -> float:
 
 def summarize(res: Result, params: dict, scenario_name: str, scenario: dict) -> dict:
     top = sorted(res.max_wait_s.items(), key=lambda kv: kv[1], reverse=True)[:5]
+    settings = {k: params[k] for k in ("dt_s", "specific_flow", "boundary_m", "speed_mps", "premove_min")}
+    settings["premove_min"] = [0, 0] if scenario.get("동시_출발") else scenario.get("premove_min", params["premove_min"])
+    if "문_통과량" in scenario:
+        settings["specific_flow"] = {**params["specific_flow"], "문": float(scenario["문_통과량"])}
     return {
         "시나리오": scenario_name,
         "설명": scenario.get("설명", ""),
@@ -316,7 +330,7 @@ def summarize(res: Result, params: dict, scenario_name: str, scenario: dict) -> 
         "90%_퇴장_분": round1(res.t90_s / 60),
         "병목_상위5": [{"선": k, "최대_대기_초": round(v), "최대_대기_인원": round(res.max_queue[k])} for k, v in top],
         "외부_문별_인원": {k: round(v) for k, v in sorted(res.door_counts.items())},
-        "사용한_기준값": {k: params[k] for k in ("dt_s", "specific_flow", "boundary_m", "speed_mps", "premove_min")},
+        "사용한_기준값": settings,
     }
 
 

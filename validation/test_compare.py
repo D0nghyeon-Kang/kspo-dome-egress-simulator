@@ -5,9 +5,11 @@
 """
 
 import csv
+import json
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -34,6 +36,25 @@ def fake_population(path: Path, walk_min=5.0, other_visitors=3000, shift_min=0.0
 
 
 class CompareTest(unittest.TestCase):
+    def test_show_uses_roykim_preset(self):
+        with mock.patch.object(sys, "argv", ["compare", "--show", "1121_로이킴", "--data", str(DATA)]), \
+                mock.patch.object(cp, "write_outputs") as write:
+            cp.main()
+        summary = write.call_args.args[0]
+        self.assertEqual((summary["시나리오"], summary["출발_범위_분"]), ("R1120", [0, 38]))
+        self.assertEqual(summary["계산"]["관객_수"], 8000)
+        self.assertEqual(summary["계산"]["90%_빠진_분"], 40.7)
+
+    def test_excluded_show_supersedes_previous_report(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            for filename in ("compare.csv", "compare.png"):
+                (out / filename).touch()
+            with mock.patch.object(sys, "argv", ["compare", "--show", "1120_로이킴", "--out", d]):
+                cp.main()
+            self.assertEqual([p.name for p in out.iterdir()], ["summary.json"])
+            self.assertEqual(json.loads((out / "summary.json").read_text())["검증_상태"], "제외")
+
     def run_compare(self, **kw):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "fake.csv"

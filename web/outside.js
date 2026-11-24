@@ -3,6 +3,17 @@
 // 도보 시간은 게이트별(도보_분_게이트)로 줄 수 있고, 문→게이트 대응(doorGate)이 있으면 문마다 자기 게이트 값을 씁니다.
 // 주차장은 출구 처리량(대/분)만큼만 차가 빠져나가는 대기 줄로 계산합니다(2025년 공연일 출차 실측의 10분 최대값 기준).
 
+function groupMinutes(minutes, binMin, nBins) {
+  const series = new Array(nBins).fill(0);
+  minutes.forEach((v, m) => { series[Math.floor(m / binMin)] += v; });
+  const total = series.reduce((s, v) => s + v, 0);
+  const peak = Math.max(...series);
+  const first = series.findIndex((v) => v > 1e-9);
+  const last = series.length - 1 - [...series].reverse().findIndex((v) => v > 1e-9);
+  return { series, total, peak, peakFrom: series.indexOf(peak) * binMin,
+    first: first < 0 ? null : first * binMin, last: first < 0 ? null : (last + 1) * binMin };
+}
+
 /**
  * @param {object} res      simulate() 결과 (doorOutByStep, dt 필요)
  * @param {Array}  dests    [{id, 비율, 도보_분, 차량당_인원?}]  비율 합은 1이 아니어도 됨(정규화)
@@ -52,17 +63,9 @@ export function outsideFlow(res, dests, binMin = 5, doorGate = null) {
       }
     }
     const nB = Math.max(nBins, Math.ceil(leave.length / binMin) + 1);
-    const series = new Array(nB).fill(0);
-    leave.forEach((v, m) => {
-      if (v) series[Math.floor(m / binMin)] += v;
-    });
-    const total = series.reduce((s, v) => s + v, 0);
-    let peakI = 0;
-    series.forEach((v, i) => {
-      if (v > series[peakI]) peakI = i;
-    });
-    const firstI = series.findIndex((v) => v > 0.5);
-    const lastI = series.length - 1 - [...series].reverse().findIndex((v) => v > 0.5);
+    const arrival = groupMinutes(arrive, binMin, nB);
+    const departurePeople = leave === arrive ? arrival : groupMinutes(leave, binMin, nB);
+    const vehicles = perCar ? groupMinutes(leave.map((v) => v / perCar), binMin, nB) : null;
     return {
       id: d.id,
       종류: d.종류 ?? "",
@@ -71,17 +74,16 @@ export function outsideFlow(res, dests, binMin = 5, doorGate = null) {
       perCar,
       capPerMin,
       maxQueueCars: Math.round(maxQueueCars),
-      series,
-      total,
-      peak: series[peakI],
-      peakFrom: peakI * binMin,
-      first: firstI >= 0 ? firstI * binMin : null,
-      last: firstI >= 0 ? lastI * binMin + binMin : null,
+      ...departurePeople, // 기존 분석 코드의 인원 환산 시계열
+      arrival,
+      vehicles,
     };
   });
-  const len = Math.max(...rows.map((r) => r.series.length));
+  const len = Math.max(0, ...rows.map((r) => r.series.length));
   rows.forEach((r) => {
-    while (r.series.length < len) r.series.push(0);
+    for (const series of new Set([r.series, r.arrival.series, r.vehicles?.series].filter(Boolean))) {
+      while (series.length < len) series.push(0);
+    }
   });
   const binsAll = Array.from({ length: len }, (_, i) => i * binMin);
   return { binMin, bins: binsAll, rows };

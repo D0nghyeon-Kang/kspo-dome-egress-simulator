@@ -58,6 +58,18 @@ class HandCalcTest(unittest.TestCase):
 
 
 class BehaviourTest(unittest.TestCase):
+    def test_only_people_left_after_service_are_queued(self):
+        net = Network({"Z": 1}, [Link("Z", "OUT", 1, 2.35, "문")])
+        res = egress.simulate(net, P, SAME_TIME)
+        self.assertEqual(res.max_queue, {})
+        self.assertEqual(egress.summarize(res, P, "test", SAME_TIME)["병목_상위5"], [])
+
+    def test_exact_attendance_and_invalid_zero(self):
+        net = Network({"Z": 8500}, [Link("Z", "OUT", 1, 2.35, "문")])
+        self.assertEqual(egress.simulate(net, P, {"관객_수": 8041}).total_people, 8041)
+        with self.assertRaisesRegex(ValueError, "1명 이상의 정수"):
+            egress.simulate(net, P, {"관객_수": 0})
+
     def test_closed_door_is_not_used(self):
         params = egress.load_params(DATA / "params.json")
         res = egress.simulate(egress.load_network(DATA), params, params["scenarios"]["S1"])
