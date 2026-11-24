@@ -1,0 +1,32 @@
+import asyncio
+from playwright.async_api import async_playwright
+O="/tmp/doc/img/"
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(args=["--use-gl=swiftshader","--enable-webgl","--ignore-gpu-blocklist"])
+        pg = await b.new_page(viewport={"width":1440,"height":900}, device_scale_factor=2)
+        await pg.goto("http://localhost:8765/index.html")
+        await pg.wait_for_function("document.getElementById('v3-status').hidden===true", timeout=180000)
+        await pg.wait_for_timeout(6000)
+        await pg.screenshot(path=O+"hero3d.png", clip={"x":32,"y":150,"width":1376,"height":750})
+        # 평면도 재생 중간
+        await pg.evaluate("document.querySelector(\".view-toggle [data-view='plan']\").click()"); await pg.wait_for_timeout(500)
+        await pg.evaluate("document.querySelector(\"#pb-play\").click()"); await pg.wait_for_timeout(4500)
+        await pg.screenshot(path=O+"hero2d.png", clip={"x":32,"y":270,"width":1376,"height":630})
+        el = await pg.query_selector(".actions"); await el.scroll_into_view_if_needed(); await el.screenshot(path=O+"actions.png")
+        await pg.evaluate("document.querySelector(\".steps [data-tab='compare']\").click()"); await pg.wait_for_timeout(1500)
+        el = await pg.query_selector("#compare"); await el.screenshot(path=O+"compare_table.png")
+        el = await pg.query_selector(".grid-ab"); await el.screenshot(path=O+"ab.png")
+        el = await pg.query_selector("#truth"); await el.screenshot(path=O+"truth.png")
+        await pg.evaluate("document.querySelector(\".steps [data-tab='report']\").click()"); await pg.wait_for_timeout(1500)
+        el = await pg.query_selector("#report"); await el.screenshot(path=O+"report.png")
+        await pg.evaluate("document.querySelector(\".steps [data-tab='input']\").click()"); await pg.wait_for_timeout(1000)
+        await pg.screenshot(path=O+"input.png", full_page=False)
+        m = await b.new_page(viewport={"width":390,"height":844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+        await m.goto("http://localhost:8765/index.html"); await m.wait_for_timeout(2500)
+        await m.evaluate("document.querySelector(\".view-toggle [data-view='3d']\").click()")
+        await m.wait_for_function("document.getElementById('v3-status').hidden===true", timeout=180000)
+        await m.wait_for_timeout(6000)
+        await m.screenshot(path=O+"mobile.png")
+        await b.close()
+asyncio.run(main())
