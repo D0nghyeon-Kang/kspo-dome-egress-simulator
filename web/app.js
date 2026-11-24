@@ -44,6 +44,12 @@ function showTab(name) {
   window.scrollTo({ top: 0 });
 }
 document.querySelectorAll(".steps button").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
+$("truth-link").addEventListener("click", (e) => {
+  if (!e.target.closest("a")) return;
+  e.preventDefault();
+  showTab("compare");
+  requestAnimationFrame(() => $("truth").scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" }));
+});
 document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.go)));
 
 // ---------------------------------------------------------------- 데이터
@@ -859,7 +865,7 @@ function renderReport() {
     <div class="cond">분석 조건 <span>${esc(condText(cmp.sc))}</span></div>
     <div class="kpis4">${kpi}</div>
     <div class="two">
-      <div><h4>병목 지도 (${esc(label(cmp))})</h4>${miniPlan(cmp)}<p class="legend"><i class="sw ok"></i>원활 <i class="sw mid"></i>주의 <i class="sw bad"></i>혼잡 <i class="sw shut"></i>폐쇄</p></div>
+      <div><h4>병목 지도 (${esc(label(cmp))})</h4>${miniPlan(cmp)}<p class="legend"><span><i class="sw ok"></i>원활</span> <span><i class="sw mid"></i>주의</span> <span><i class="sw bad"></i>혼잡</span> <span><i class="sw shut"></i>폐쇄</span></p></div>
       <div><h4>시나리오 비교 (${esc(base.name)} 기준)</h4>${cmpTable}</div>
     </div>
     <h4>주요 분석 결과</h4>
@@ -878,6 +884,45 @@ function renderReport() {
 }
 $("print").addEventListener("click", () => window.print());
 
+// ---------------------------------------------------------------- 실제 공연과 맞춰 보기
+async function renderTruth() {
+  const v = await loadText("data/validation.json").then(JSON.parse).catch(() => null);
+  if (!v?.공연?.length) { $("truth").hidden = true; return; }
+  const W = 560, H = 280, L = 40, R = 14, T = 12, B = 28, maxT = 60;
+  const x = (m) => L + (Math.min(m, maxT) / maxT) * (W - L - R);
+  const y = (f) => H - B - f * (H - B - T);
+  const path = (pts) => pts.filter(([m]) => m <= maxT).map(([m, f]) => `${x(m).toFixed(1)},${y(f).toFixed(1)}`).join(" ");
+  let svg = "";
+  for (const f of [0, 0.5, 0.9, 1]) svg += `<line x1="${L}" x2="${W - R}" y1="${y(f)}" y2="${y(f)}" class="grid"/><text x="${L - 6}" y="${y(f) + 4}" class="axis" text-anchor="end">${Math.round(f * 100)}%</text>`;
+  for (let m = 0; m <= maxT; m += 10) svg += `<text x="${x(m)}" y="${H - 8}" class="axis" text-anchor="middle">${m}분</text>`;
+  const [a, b] = v.공연;
+  const base = a.기본.곡선, fit = a.보정.곡선; // 두 공연 모두 같은 배치·관객 수라 계산 곡선은 같음
+  const pre = (r) => `${r[0]}~${r[1]}분`;
+  svg += `<polyline points="${path(base)}" class="t-base"/>`;
+  svg += `<polyline points="${path(fit)}" class="t-fit"/>`;
+  for (const s of v.공연) {
+    svg += `<polyline points="${path(s.실측_곡선)}" class="t-obs"/>`;
+    svg += s.실측_곡선.filter(([m]) => m <= maxT).map(([m, f]) => `<circle cx="${x(m).toFixed(1)}" cy="${y(f).toFixed(1)}" r="2.6" class="t-dot"/>`).join("");
+  }
+  // 범례 대신 선 옆에 바로 이름을 붙입니다
+  svg += `<text x="${x(19.5)}" y="${y(0.93)}" class="t-lab-base">계산 · 모두 ${pre(v.기본_출발_분)} 안에 일어남</text>`;
+  svg += `<text x="${x(33)}" y="${y(0.4)}" class="t-lab-fit">계산 · ${pre(v.보정_출발_분)}에 나눠 일어남</text>`;
+  svg += `<text x="${x(46)}" y="${y(0.8)}" class="t-lab-obs">● 실측 11/21·22</text>`;
+  $("truth-chart").innerHTML = svg;
+  const obs50 = v.공연.map((s) => s.실측["50%_빠진_분"]).join("·");
+  const obs90 = v.공연.map((s) => s.실측["90%_빠진_분"]).join("·");
+  const avg90 = v.공연.reduce((t, s) => t + s.실측["90%_빠진_분"], 0) / v.공연.length;
+  $("truth-link").innerHTML = `실제 로이킴 공연에서는 90%가 빠지는 데 ${obs90}분 걸렸습니다. 관객이 한꺼번에 일어나지 않고 공원에 머물다 가기 때문으로 보입니다. <a href="#truth">계산과 실측 비교 보기</a>`;
+  $("truth-link").hidden = false;
+  const gap = v.공연.map((s) => Math.abs(s.보정["90%_빠진_분"] - s.실측["90%_빠진_분"]).toFixed(1)).join("·");
+  $("truth-notes").innerHTML = `
+    <div><dt>실제로는</dt><dd>공연이 끝나고 절반이 빠지는 데 ${obs50}분, 90%가 빠지는 데 ${obs90}분 걸렸습니다.</dd></div>
+    <div><dt>기본 계산은 더 빠릅니다</dt><dd>관객이 모두 ${pre(v.기본_출발_분)} 안에 자리에서 일어난다고 두면 90%가 ${a.기본["90%_빠진_분"]}분에 빠집니다. 실제보다 ${Math.round(avg90 - a.기본["90%_빠진_분"])}분쯤 빠릅니다.</dd></div>
+    <div><dt>일어나는 시간을 넓히면 맞습니다</dt><dd>자리에서 일어나 공원을 떠나기까지를 ${pre(v.보정_출발_분)}으로 넓히면 90% ${a.보정["90%_빠진_분"]}분으로, 실측과 ${gap}분 차이입니다. 이때는 문 앞에 줄이 생기지 않습니다.</dd></div>
+    <div><dt>그래서 계획은 기본값으로 세웁니다</dt><dd>병목·안내 인력은 관객이 한꺼번에 몰리는 기본 조건으로 계산해 여유를 둡니다. 실제 공연은 그보다 천천히 퍼져 나갑니다.</dd></div>`;
+  $("truth-fine").textContent = `${v.주의} 실측 50%·90% 시각은 공원 인구가 가장 많이 줄어든 양을 100%로 본 값입니다.`;
+}
+
 // ---------------------------------------------------------------- 시작
 (async () => {
   try {
@@ -887,6 +932,7 @@ $("print").addEventListener("click", () => window.print());
     await loadDataset(state.datasets[0].id);
     state.nextView = "S0";
     $("form").requestSubmit();
+    renderTruth();
   } catch (err) {
     $("error").textContent = err.message;
     console.error(err);

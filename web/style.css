@@ -390,3 +390,21 @@ main .grid3 > .card:first-child { border-left: 0; padding-left: 0; }
 .v3-status[hidden] { display: none; }
 .v3-hint { position: absolute; left: 12px; bottom: 10px; margin: 0; font-size: 12px; color: var(--muted); background: rgba(255,255,255,0.85); padding: 4px 8px; border-radius: 6px; max-width: calc(100% - 24px); }
 @media (max-width: 640px) { .view-toggle { top: 46px; } .view3d { height: 360px; } }
+
+/* 실제 공연과 맞춰 보기 */
+.truth-body { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+#truth-chart { width: 100%; max-width: 620px; height: auto; }
+.t-base { fill: none; stroke: #8792a6; stroke-width: 2; stroke-dasharray: 5 3; }
+.t-fit { fill: none; stroke: var(--primary); stroke-width: 2.5; }
+.t-obs { fill: none; stroke: var(--navy); stroke-width: 1; opacity: .45; }
+.t-dot { fill: var(--navy); }
+.t-lab-base, .t-lab-fit, .t-lab-obs { font-size: 12px; font-weight: 600; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+.t-lab-base { fill: #6b7588; } .t-lab-fit { fill: var(--primary); } .t-lab-obs { fill: var(--navy); }
+.truth-notes { margin: 0; display: grid; gap: 14px; }
+.truth-notes dt { font-weight: 700; color: var(--navy); margin-bottom: 2px; }
+.truth-notes dd { margin: 0; color: #3d4757; line-height: 1.6; }
+@media (max-width: 900px) { .truth-body { grid-template-columns: 1fr; } }
+
+.truth-link { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.truth-link a { color: var(--primary); font-weight: 600; text-underline-offset: 3px; }
+.legend > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }

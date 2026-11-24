@@ -7,6 +7,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 const PX_PER_M = 8.36, PLAN_C = [770, 790], MODEL_C = [106, -71], FLOOR2_Y = 5.5, CUT_Y = 14;
+const TOP_SAFE = 52; // 위쪽 버튼 영역(px)
 const COLORS = { ok: 0x3fa866, mid: 0xe3ae18, bad: 0xd64545, shut: 0xb8bfca, idle: 0xffffff, open: 0x4a6285 };
 const toModel = ([px, py]) => new THREE.Vector3(MODEL_C[0] + (px - PLAN_C[0]) / PX_PER_M, FLOOR2_Y, MODEL_C[1] + (py - PLAN_C[1]) / PX_PER_M);
 
@@ -14,7 +15,7 @@ export async function mount(host, doorsPx, onProgress) {
   const canvas = host.querySelector("canvas");
   const labels = host.querySelector(".labels");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+  renderer.setPixelRatio(Math.min(window.innerWidth < 700 ? 1.5 : 2, window.devicePixelRatio));
   renderer.localClippingEnabled = false;
   renderer.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, -1, 0), CUT_Y)]; // 지붕을 걷어 내부를 보이게
   const scene = new THREE.Scene();
@@ -59,6 +60,9 @@ export async function mount(host, doorsPx, onProgress) {
     const w = host.clientWidth, h = host.clientHeight;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
+    // 좁은 화면(휴대폰)에서도 공연장 좌우가 잘리지 않게 가로 시야를 넓은 화면과 같게 맞춤
+    const half = Math.tan(THREE.MathUtils.degToRad(17.5)) * Math.max(1.5, camera.aspect);
+    camera.fov = Math.min(70, THREE.MathUtils.radToDeg(2 * Math.atan(half / camera.aspect)));
     camera.updateProjectionMatrix();
   };
   new ResizeObserver(resize).observe(host);
@@ -92,7 +96,10 @@ export async function mount(host, doorsPx, onProgress) {
         y = hit.y - 24;
       }
       boxes.push({ x: m.sx, y, w: m.w });
-      m.tag.style.transform = `translate(-50%, -100%) translate(${m.sx}px, ${y}px)`;
+      // 화면 밖으로 나가거나 위쪽 평면도/3D 버튼에 가리지 않게 안쪽으로 붙잡음
+      const cx = Math.min(W - m.w / 2 - 6, Math.max(m.w / 2 + 6, m.sx));
+      const cy = Math.max(TOP_SAFE + 22, y);
+      m.tag.style.transform = `translate(-50%, -100%) translate(${cx}px, ${cy}px)`;
       m.tag.style.visibility = m.hidden ? "hidden" : "visible";
     }
     renderer.render(scene, camera);

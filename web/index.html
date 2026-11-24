@@ -51,7 +51,7 @@
               <h3>2. 출입문 폐쇄</h3>
               <p class="sub">닫을 문이 있으면 평면도의 문 번호를 눌러 폐쇄하세요. 기본은 전체 개방입니다.</p>
               <svg id="door-map" viewBox="0 0 360 320" role="group" aria-label="출입문 선택 평면도"></svg>
-              <p class="legend"><i class="sw open"></i>개방 <i class="sw shut"></i>폐쇄</p>
+              <p class="legend"><span><i class="sw open"></i>개방</span> <span><i class="sw shut"></i>폐쇄</span></p>
             </div>
 
             <div class="card">
@@ -79,7 +79,7 @@
               <div><button type="button" class="ghost sm" id="sel-all">전체 선택</button> <button type="button" class="ghost sm" id="sel-none">전체 해제</button></div>
             </div>
             <svg id="seat-map" viewBox="0 0 640 520" role="group" aria-label="좌석 배치도"></svg>
-            <p class="legend"><i class="sw sold"></i>판매 구역 <i class="sw unsold"></i>미판매 구역 <i class="sw floorc"></i>플로어(확인 중)</p>
+            <p class="legend"><span><i class="sw sold"></i>판매 구역</span> <span><i class="sw unsold"></i>미판매 구역</span> <span><i class="sw floorc"></i>플로어(확인 중)</span></p>
             <p class="hint">좌석 수는 기관 좌석배치도 기준입니다. 전체 14,151석.</p>
           </div>
 
@@ -116,7 +116,7 @@
       <!-- ② 병목 결과 -->
       <section id="tab-result" class="tab">
         <div class="page-head">
-          <div><h2 id="result-head">계산 중입니다</h2><p class="sub" id="result-sub">&nbsp;</p></div>
+          <div><h2 id="result-head">계산 중입니다</h2><p class="sub" id="result-sub">&nbsp;</p><p class="truth-link" id="truth-link" hidden></p></div>
           <div class="cond-strip" id="cond-strip"></div>
         </div>
         <div class="hero card" id="hero">
@@ -133,7 +133,7 @@
               <p class="v3-hint">끌어서 돌리고, 휠이나 두 손가락으로 확대합니다. 지붕은 걷어 냈고, 기둥 높이는 그 문 앞 줄의 길이입니다.</p>
             </div>
             <svg id="plan" viewBox="0 0 520 400" role="img" aria-label="2층 평면도 위 외부 문별 퇴장 재생"></svg>
-            <p class="legend"><i class="sw ok"></i>원활 · 30초 미만 <i class="sw mid"></i>주의 · 30초~2분 미만 <i class="sw bad"></i>혼잡 · 2분 이상 <i class="sw shut"></i>폐쇄</p>
+            <p class="legend"><span><i class="sw ok"></i>원활 · 30초 미만</span> <span><i class="sw mid"></i>주의 · 30초~2분 미만</span> <span><i class="sw bad"></i>혼잡 · 2분 이상</span> <span><i class="sw shut"></i>폐쇄</span></p>
           </div>
           <div class="hero-side">
             <p class="clock"><span>공연이 끝나고</span><b id="pb-time">0분 00초</b></p>
@@ -233,6 +233,15 @@
           <p class="sub">외부 문 폭은 도면에 적혀 있지 않아 추정값입니다. 문 폭과 1m당 통과 인원을 바꿔 다시 계산한 전원 퇴장 시간(분)입니다. 진한 칸이 기본값입니다.</p>
           <table id="range" class="tbl"><thead></thead><tbody></tbody></table>
           <p class="hint" id="range-note">계산 중…</p>
+        </div>
+        <div class="card plain" id="truth">
+          <h3>실제 공연과 맞춰 보기</h3>
+          <p class="sub">로이킴 공연(11/21·22)이 끝난 뒤 올림픽공원 인구가 줄어든 모습을 5분마다 직접 모아, 계산과 겹쳐 봤습니다.</p>
+          <div class="truth-body">
+            <svg id="truth-chart" viewBox="0 0 560 280" role="img" aria-label="공연 종료 후 빠져나간 비율: 실측 두 공연과 계산 두 가지"></svg>
+            <dl id="truth-notes" class="truth-notes"></dl>
+          </div>
+          <p class="fine" id="truth-fine"></p>
         </div>
         <div class="foot-nav">
           <span></span>
