@@ -408,3 +408,14 @@ main .grid3 > .card:first-child { border-left: 0; padding-left: 0; }
 .truth-link { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 .truth-link a { color: var(--primary); font-weight: 600; text-underline-offset: 3px; }
 .legend > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.tag3d.gate { font-size: 12px; padding: 4px 8px; font-weight: 600; }
+.tag3d.gate b { font-weight: 800; margin-right: 2px; }
+.view3d.narrow .v3-hint { font-size: 11px; }
+
+.use-flow ol { list-style: none; margin: 10px 0 0; padding: 0; counter-reset: step; }
+.use-flow li { position: relative; padding: 0 0 14px 30px; counter-increment: step; }
+.use-flow li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 20px; height: 20px; border-radius: 50%; background: var(--chip); color: var(--navy); font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+.use-flow li:not(:last-child)::after { content: ""; position: absolute; left: 9.5px; top: 22px; bottom: 2px; border-left: 1px solid var(--line); }
+.use-flow .when { font-size: 12px; font-weight: 700; color: var(--primary); }
+.use-flow li p { margin: 2px 0 0; font-size: 13px; line-height: 1.6; color: var(--ink); }
+.use-flow .link { padding: 0; border: 0; background: none; color: var(--navy); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

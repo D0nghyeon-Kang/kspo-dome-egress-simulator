@@ -56,12 +56,25 @@ export async function mount(host, doorsPx, onProgress) {
     markers[d] = { p, pillar, disc, tag, h: 1 };
   }
 
+  // 좁은 화면에서는 문 9개 대신 게이트 3곳으로 묶어 이름표를 답니다
+  const GATES = [["서쪽 2-1문", ["E-1", "E-2", "E-3"]], ["북쪽 2-2문", ["E-4", "E-5", "E-6"]], ["동쪽 2-3문", ["E-7", "E-8", "E-9"]]];
+  const RANK = { bad: 4, mid: 3, ok: 2, idle: 1, open: 1, shut: 0 };
+  const gates = GATES.map(([name, ds]) => {
+    const tag = document.createElement("div");
+    tag.className = "tag3d gate";
+    labels.appendChild(tag);
+    const ms = ds.map((d) => markers[d]).filter(Boolean);
+    return { name, ds, ms, tag, p: ms.reduce((a, m) => a.add(m.p), new THREE.Vector3()).divideScalar(ms.length || 1) };
+  });
+  let narrow = false;
   const resize = () => {
     const w = host.clientWidth, h = host.clientHeight;
+    narrow = w < 560;
+    host.classList.toggle("narrow", narrow);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     // 좁은 화면(휴대폰)에서도 공연장 좌우가 잘리지 않게 가로 시야를 넓은 화면과 같게 맞춤
-    const half = Math.tan(THREE.MathUtils.degToRad(17.5)) * Math.max(1.5, camera.aspect);
+    const half = Math.tan(THREE.MathUtils.degToRad(17.5)) * Math.max(narrow ? 1.2 : 1.5, camera.aspect);
     camera.fov = Math.min(70, THREE.MathUtils.radToDeg(2 * Math.atan(half / camera.aspect)));
     camera.updateProjectionMatrix();
   };
@@ -75,10 +88,18 @@ export async function mount(host, doorsPx, onProgress) {
     controls.update();
     const W = host.clientWidth, H = host.clientHeight;
     const placed = [];
+    const items = narrow
+      ? gates.map((g) => ({ ...g, tagH: Math.max(...g.ms.map((m) => m.pillar.scale.y)), ref: g }))
+      : Object.values(markers).map((m) => ({ ...m, tagH: m.pillar.scale.y, ref: m }));
     for (const m of Object.values(markers)) {
       m.pillar.scale.y += (m.h - m.pillar.scale.y) * 0.25; // 부드럽게
       m.pillar.position.y = m.p.y + m.pillar.scale.y / 2;
-      v.set(m.p.x, m.p.y + m.pillar.scale.y + 2.5, m.p.z).project(camera);
+      m.tag.style.visibility = narrow ? "hidden" : m.tag.style.visibility;
+    }
+    for (const g of gates) g.tag.style.visibility = narrow ? g.tag.style.visibility : "hidden";
+    for (const it of items) {
+      const m = it.ref;
+      v.set(m.p.x, m.p.y + it.tagH + 2.5, m.p.z).project(camera);
       m.hidden = v.z > 1;
       m.sx = ((v.x + 1) / 2) * W;
       m.sy = ((1 - v.y) / 2) * H;
@@ -120,6 +141,14 @@ export async function mount(host, doorsPx, onProgress) {
         m.h = Math.max(1, Math.min(40, Math.sqrt(s.q ?? 0) * 2.2));
         m.tag.textContent = `${d} ${s.text ?? ""}`;
         m.tag.className = `tag3d ${key}${s.cls.includes("sel") ? " sel" : ""}`;
+      }
+      for (const g of gates) {
+        const ss = g.ds.map((d) => states[d]).filter(Boolean);
+        const open = ss.filter((s) => !s.cls.startsWith("shut"));
+        const worst = ss.map((s) => s.cls.split(" ")[0]).sort((a, b) => (RANK[b] ?? 1) - (RANK[a] ?? 1))[0] ?? "open";
+        const total = ss.reduce((t, s) => t + (s.n ?? 0), 0);
+        g.tag.className = `tag3d gate ${open.length ? worst : "shut"}`;
+        g.tag.innerHTML = `<b>${g.name}</b> ${open.length ? `${Math.round(total).toLocaleString("ko-KR")}명` : "폐쇄"}`;
       }
     },
     stop() { running = false; },

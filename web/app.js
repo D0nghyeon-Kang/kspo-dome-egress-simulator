@@ -572,14 +572,14 @@ function doorStates() {
   const out = {};
   for (const d of doorIds()) {
     const sel = d === state.selDoor ? " sel" : "";
-    if (closed.has(d)) { out[d] = { cls: "shut" + sel, text: "폐쇄", q: 0 }; continue; }
+    if (closed.has(d)) { out[d] = { cls: "shut" + sel, text: "폐쇄", q: 0, n: 0 }; continue; }
     if (step === null) {
-      out[d] = { cls: level(r.res.maxWait[`${d}→${OUT}`] ?? 0) + sel, text: `${num(r.res.doorCounts[d] ?? 0)}명`, q: r.res.maxQueue[`${d}→${OUT}`] ?? 0 };
+      out[d] = { cls: level(r.res.maxWait[`${d}→${OUT}`] ?? 0) + sel, text: `${num(r.res.doorCounts[d] ?? 0)}명`, n: r.res.doorCounts[d] ?? 0, q: r.res.maxQueue[`${d}→${OUT}`] ?? 0 };
       continue;
     }
     const q = pb.queueAt(d, step);
     const wait = pb.cap[d] ? q / pb.cap[d] : 0;
-    out[d] = { cls: (q > 0.5 ? level(wait) : "idle") + sel, text: `${num(pb.cum[d]?.[step] ?? 0)}명`, q, r: 12 + Math.min(70, Math.sqrt(q) * 3.2) };
+    out[d] = { cls: (q > 0.5 ? level(wait) : "idle") + sel, text: `${num(pb.cum[d]?.[step] ?? 0)}명`, n: pb.cum[d]?.[step] ?? 0, q, r: 12 + Math.min(70, Math.sqrt(q) * 3.2) };
   }
   return out;
 }
@@ -837,7 +837,7 @@ function renderReport() {
   if (!state.runs) return;
   const base = state.runs[$("rep-base").value] ?? state.runs.S0;
   const cmp = state.runs[$("rep-cmp").value] ?? state.last;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toLocaleDateString("sv-SE"); // 사용자 지역 날짜(YYYY-MM-DD)
   const label = (r) => (r.name === "현재" ? "현재 입력" : `${r.name} ${scTitle(r.name)}`);
   const top = cmp.summary["병목_상위5"];
   const kpi = kpiCards(cmp).map(([t, v, u]) => `<div class="cell"><span>${t}</span><b>${v}</b> ${u}</div>`).join("");
