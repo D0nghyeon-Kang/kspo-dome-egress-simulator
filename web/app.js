@@ -844,7 +844,7 @@ function renderRange(params) {
     if (token !== rangeToken) return;
     if (i >= names.length) {
       const all = Object.values(results).flat();
-      $("range-note").textContent = `모든 경우를 합치면 ${Math.min(...all).toFixed(1)}분에서 ${Math.max(...all).toFixed(1)}분 사이입니다.`;
+      $("range-note").textContent = `모든 경우를 합치면 ${Math.min(...all).toFixed(1)}분에서 ${Math.max(...all).toFixed(1)}분 사이입니다. 숫자는 흔들려도 가장 먼저 막히는 쪽은 모든 경우에서 동쪽, 다음은 서쪽입니다(북쪽은 줄 없음).`;
       state.range = { cols, results };
       renderReport();
       renderFollow(params);
