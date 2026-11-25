@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <title>프로젝트 소개 · KSPO DOME 공연 퇴장 안전 시뮬레이터</title>
   <meta name="description" content="공연이 끝난 뒤 어느 문이 막히는지 공연 전에 계산하는 KSPO DOME 안전관리자용 도구를 9장으로 소개합니다.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -41,6 +42,15 @@
     .meta { margin-top: 28px; font-size: 14px; color: #9aa6b8; }
 
     /* 큰 숫자 */
+    .two .figs .fig b { font-size: clamp(34px, 4vw, 58px); }
+    .two.lead-left { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+    .crowd svg { width: 100%; max-height: 62dvh; display: block; }
+    .crowd .ring { fill: none; stroke: #e4eaf3; stroke-width: 44; }
+    .crowd .bowl { fill: #f4f6f9; stroke: #dde2e9; stroke-width: 2; }
+    .crowd .stage { fill: #e4eaf3; } .crowd .st { font-size: 13px; fill: var(--primary); text-anchor: middle; font-weight: 500; }
+    .crowd .g { stroke: #fff; stroke-width: 4; opacity: .92; } .crowd .g.mid { fill: #e3ae18; } .crowd .g.ok { fill: #3fa866; }
+    .crowd .gl { font-size: 15px; font-weight: 700; fill: var(--navy); text-anchor: middle; }
+    .crowd .gn { font-size: 20px; font-weight: 900; fill: var(--navy); text-anchor: middle; font-variant-numeric: tabular-nums; }
     .figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 32px; margin: 8px 0 28px; }
     .fig b { display: block; font-size: clamp(40px, 6vw, 76px); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
     .fig b small { font-size: 0.4em; font-weight: 700; margin-left: 4px; }
@@ -122,7 +132,8 @@
   </section>
 
   <section class="slide" aria-label="문제">
-    <div class="inner">
+    <div class="inner two lead-left">
+      <div>
       <h2>1만 4천 명이 한꺼번에 나가는데, 근거는 경험뿐입니다</h2>
       <div class="figs">
         <div class="fig"><b>14,151<small>명</small></b><span>KSPO DOME 스탠드 좌석이 모두 찼을 때 (52개 구역, 플로어 제외)</span></div>
@@ -133,6 +144,15 @@
         <li><b>안내 인력을 어디에 몇 명 둘지 숫자가 없습니다</b><span>지금은 지난 공연의 경험으로 정합니다.</span></li>
         <li><b>계획은 법으로 정해진 일입니다</b><span>등록 공연장은 다음 해 재해대처계획을 매년 12월 31일까지 신고합니다.</span></li>
       </ul>
+      </div>
+      <figure class="crowd"><svg viewBox="-40 -40 480 480" role="img" aria-label="기본 운영에서 게이트별 퇴장 인원: 서쪽 5,604명, 북쪽 2,358명, 동쪽 6,192명">
+          <circle cx="200" cy="200" r="150" class="ring"/><circle cx="200" cy="200" r="88" class="bowl"/>
+          <rect x="164" y="186" width="72" height="28" rx="4" class="stage"/><text x="200" y="205" class="st">무대</text>
+          <circle cx="40" cy="200" r="55" class="g mid"/><circle cx="200" cy="40" r="41" class="g ok"/><circle cx="360" cy="200" r="57" class="g mid"/>
+          <text x="40" y="300" class="gl">서쪽 2-1문</text><text x="40" y="326" class="gn">5,604명</text>
+          <text x="200" y="128" class="gl">북쪽 2-2문</text><text x="200" y="154" class="gn">2,358명</text>
+          <text x="360" y="300" class="gl">동쪽 2-3문</text><text x="360" y="326" class="gn">6,192명</text>
+        </svg><figcaption>가까운 문으로 나가면(기본 운영 계산) 북쪽 문은 비고, 동·서 게이트에 사람이 몰립니다. 원 크기는 게이트별 퇴장 인원입니다.</figcaption></figure>
     </div>
   </section>
 

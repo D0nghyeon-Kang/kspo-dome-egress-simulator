@@ -3,9 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <title>KSPO DOME 공연 퇴장 안전 시뮬레이터</title>
   <meta name="description" content="KSPO DOME 공연의 관객 수와 출입구 운영 조건을 바꿔 혼잡 예상 구간과 퇴장 시간을 비교하는 계획용 시뮬레이터입니다.">
   <meta property="og:type" content="website">
+  <!-- 배포 때 og:image를 절대 주소(https://배포주소/img/og.jpg)로 바꿔야 카카오톡 미리보기가 뜹니다 -->
+  <meta property="og:image" content="img/og.jpg">
+  <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
   <meta property="og:site_name" content="KSPO DOME 공연 퇴장 안전 시뮬레이터">
   <meta property="og:title" content="KSPO DOME 공연 퇴장 안전 시뮬레이터">
   <meta property="og:description" content="KSPO DOME 공연의 관객 수와 출입구 운영 조건을 바꿔 혼잡 예상 구간과 퇴장 시간을 비교하는 계획용 시뮬레이터입니다.">
@@ -21,7 +25,7 @@
     <header class="topbar">
       <h1>KSPO DOME 공연 퇴장 안전 시뮬레이터</h1>
       <span id="data-badge" class="badge">임시 데이터</span>
-      <a class="about-link" href="about.html">프로젝트 소개</a>
+      <a class="about-link" href="about.html"><span class="hide-sm">프로젝트 </span>소개</a>
     </header>
     <nav class="steps">
       <button data-tab="input" class="active"><i>1</i>공연 조건</button>
