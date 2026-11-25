@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>프로젝트 소개 · KSPO DOME 공연 퇴장 안전 시뮬레이터</title>
+  <meta name="description" content="공연이 끝난 뒤 어느 문이 막히는지 공연 전에 계산하는 KSPO DOME 안전관리자용 도구를 8장으로 소개합니다.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+  <style>
+    /* 웹 시뮬레이터와 같은 토큰. 한 장 = 한 화면, 옆으로 넘김 */
+    :root {
+      --navy: #1b2433; --primary: #4a6285; --line: #dde2e9; --chip: #e4eaf3; --soft: #f4f6f9;
+      --ink: #1b2433; --muted: #5b6676; --ok: #3fa866; --mid: #e3ae18; --bad: #d64545;
+    }
+    * { box-sizing: border-box; min-width: 0; }
+    html, body { margin: 0; height: 100%; }
+    body { font: 17px/1.6 "Noto Sans KR", system-ui, sans-serif; color: var(--ink); background: #fff; overflow: hidden; word-break: keep-all; }
+    .deck { display: flex; height: 100dvh; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
+    .deck::-webkit-scrollbar { display: none; }
+    .slide { flex: 0 0 100%; height: 100dvh; scroll-snap-align: start; overflow-y: auto; padding: clamp(28px, 5vw, 72px) clamp(20px, 6vw, 96px) 96px; display: flex; flex-direction: column; justify-content: center; }
+    .slide.dark { background: var(--navy); color: #fff; }
+    .inner { width: 100%; max-width: 1180px; margin: 0 auto; }
+    h1, h2 { margin: 0 0 18px; line-height: 1.15; text-wrap: balance; letter-spacing: -0.02em; }
+    h1 { font-size: clamp(34px, 5.4vw, 64px); font-weight: 900; }
+    h2 { font-size: clamp(28px, 3.6vw, 44px); font-weight: 800; }
+    .lead { font-size: clamp(17px, 1.6vw, 21px); color: var(--muted); max-width: 46em; margin: 0 0 28px; }
+    .dark .lead { color: #c3ccd9; }
+    .two.wide { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); }
+    .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: clamp(20px, 4vw, 56px); align-items: center; }
+    figure { margin: 0; }
+    figure img { width: 100%; height: auto; max-height: 64dvh; object-fit: contain; display: block; border-radius: 12px; border: 1px solid var(--line); background: #fff; }
+    figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; }
+    .dark figcaption { color: #9aa6b8; }
+
+    /* 표지 */
+    .cover .title-sub { font-size: clamp(16px, 1.5vw, 19px); color: #c3ccd9; margin: 0 0 8px; }
+    .cover img { border: 0; border-radius: 14px; }
+    .meta { margin-top: 28px; font-size: 14px; color: #9aa6b8; }
+
+    /* 큰 숫자 */
+    .figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 32px; margin: 8px 0 28px; }
+    .fig b { display: block; font-size: clamp(40px, 6vw, 76px); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+    .fig b small { font-size: 0.4em; font-weight: 700; margin-left: 4px; }
+    .fig span { font-size: 15px; color: var(--muted); }
+    .points { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+    .points li { padding-left: 18px; border-left: 3px solid var(--line); }
+    .points li b { display: block; }
+    .points li span { color: var(--muted); font-size: 15px; }
+
+    /* 쓰는 순서 */
+    .flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; counter-reset: s; }
+    .flow li { position: relative; padding: 40px 16px 0 0; counter-increment: s; }
+    .flow li::before { content: counter(s); position: absolute; top: 0; left: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--navy); color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; z-index: 1; }
+    .flow li::after { content: ""; position: absolute; top: 14px; left: 28px; right: 0; border-top: 2px solid var(--line); }
+    .flow li:last-child::after { display: none; }
+    .flow .when { font-size: 15px; font-weight: 700; color: var(--primary); }
+    .flow p { margin: 6px 0 0; font-size: 16px; }
+
+    /* 시나리오 막대 */
+    .bars { display: grid; gap: 14px; margin: 4px 0 8px; }
+    .bar { display: grid; grid-template-columns: 11em minmax(0, 1fr); gap: 14px; align-items: center; }
+    .bar .name b { display: block; font-size: 16px; }
+    .bar .name span { font-size: 13px; color: var(--muted); }
+    .track { height: 34px; background: var(--soft); border-radius: 6px; position: relative; }
+    .fill { height: 100%; border-radius: 6px; background: var(--mid); }
+    .fill.bad { background: var(--bad); } .fill.ok { background: var(--ok); }
+    .track em { position: absolute; top: 50%; transform: translateY(-50%); font-style: normal; font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .note { font-size: 14px; color: var(--muted); margin-top: 14px; }
+
+    /* 검증 숫자 */
+    .check { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 22px; }
+    .check div { border-top: 2px solid var(--navy); padding-top: 10px; }
+    .check b { display: block; font-size: 15px; }
+    .check span { font-size: 14px; color: var(--muted); }
+
+    /* 마지막 장 */
+    .go { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+    .go a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 10px; font-weight: 700; text-decoration: none; border: 1px solid #fff; color: #fff; }
+    .go a.main { background: #fff; color: var(--navy); }
+    .go a[hidden] { display: none; }
+
+    /* 넘기기 */
+    .nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 12px; padding: 12px clamp(16px, 4vw, 40px); background: linear-gradient(transparent, rgba(255,255,255,.92) 40%); z-index: 5; }
+    .nav.on-dark { background: linear-gradient(transparent, rgba(27,36,51,.92) 40%); color: #fff; }
+    .nav button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--navy); font-size: 18px; cursor: pointer; }
+    .nav button:disabled { opacity: .35; cursor: default; }
+    .nav .count { font-size: 14px; font-variant-numeric: tabular-nums; min-width: 3.5em; }
+    .nav .prog { flex: 1; height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; }
+    .nav .prog i { display: block; height: 100%; width: 0; background: var(--primary); transition: width .2s; }
+    .nav a.back { font-size: 14px; font-weight: 700; color: inherit; text-decoration: none; padding: 8px 4px; }
+    :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+    @media (max-width: 760px) {
+      body { font-size: 16px; }
+      .slide { justify-content: flex-start; padding-top: 32px; }
+      .two, .two.wide { grid-template-columns: minmax(0, 1fr); }
+      .flow { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+      .flow li { padding: 0 0 0 40px; }
+      .flow li::after { top: 28px; left: 13px; right: auto; bottom: -14px; border-top: 0; border-left: 2px solid var(--line); }
+      .bar { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+      .check { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (prefers-reduced-motion: reduce) { .deck { scroll-behavior: auto; } .nav .prog i { transition: none; } }
+  </style>
+</head>
+<body>
+<main class="deck" id="deck" tabindex="0" aria-label="프로젝트 소개 슬라이드">
+
+  <section class="slide dark cover" aria-label="표지">
+    <div class="inner two">
+      <div>
+        <p class="title-sub">KSPO DOME 공연 퇴장 안전 시뮬레이터</p>
+        <h1>공연이 끝나고 15분, 어느 문이 막힐까</h1>
+        <p class="lead">관객이 어느 문으로 언제 빠져나가는지 공연 전에 계산해, 막히는 문과 분산 퇴장안을 안전관리 담당자에게 보여 주는 웹 도구입니다.</p>
+        <p class="meta">2026 한국체육산업개발 공공데이터 활용 경진대회 · 강동현 · 정의석 · 이승원 · 정희원</p>
+      </div>
+      <figure><img src="img/about/dome.webp" alt="기관 3D 모델 위에 외부 문별 대기 줄을 기둥으로 표시한 화면" width="1400" height="821"></figure>
+    </div>
+  </section>
+
+  <section class="slide" aria-label="문제">
+    <div class="inner">
+      <h2>1만 4천 명이 한꺼번에 나가는데, 근거는 경험뿐입니다</h2>
+      <div class="figs">
+        <div class="fig"><b>14,151<small>명</small></b><span>KSPO DOME 좌석이 모두 찼을 때 (52개 구역)</span></div>
+        <div class="fig"><b>14.7<small>분</small></b><span>외부 문 9곳으로 모두 빠져나가는 시간 (계산)</span></div>
+      </div>
+      <ul class="points">
+        <li><b>공연마다 막히는 문이 다릅니다</b><span>무대 배치와 판매 구역이 바뀌면 사람이 몰리는 게이트도 바뀝니다.</span></li>
+        <li><b>안내 인력을 어디에 몇 명 둘지 숫자가 없습니다</b><span>지금은 지난 공연의 경험으로 정합니다.</span></li>
+        <li><b>계획은 법으로 정해진 일입니다</b><span>등록 공연장은 다음 해 재해대처계획을 매년 12월 31일까지 신고합니다.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="slide" aria-label="쓰는 사람과 순서">
+    <div class="inner">
+      <h2>공연장 안전관리 담당자가 공연 하나마다 씁니다</h2>
+      <p class="lead">관객 안내 앱이 아니라, 기관이 공연 전에 계획을 세우는 도구입니다.</p>
+      <ol class="flow">
+        <li><span class="when">공연 3~4주 전</span><p>기획사에게 받은 무대 배치와 판매 구역을 넣습니다.</p></li>
+        <li><span class="when">같은 날</span><p>막히는 문과 시간대, 안내 인력 배치표, 관객 안내 문구를 받습니다.</p></li>
+        <li><span class="when">운영 회의</span><p>게이트 폐쇄나 층별 시차 퇴장을 나란히 비교합니다.</p></li>
+        <li><span class="when">공연 1주 전</span><p>A4 보고서를 회의 자료와 재해대처계획에 붙입니다.</p></li>
+        <li><span class="when">공연 다음 날</span><p>실제 퇴장 시간으로 다음 공연의 기준값을 고칩니다.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="slide" aria-label="데이터와 구조">
+    <div class="inner">
+      <h2>기관이 공개한 데이터로 퇴장 경로를 다시 지었습니다</h2>
+      <p class="lead">3D 모델·평면도로 객석 52개 구역부터 외부 문 9곳까지 길을 잇고, 문 폭과 통과 속도로 줄이 생기는 곳을 5초 단위로 계산합니다.</p>
+      <figure><img src="img/about/structure.webp" alt="공공데이터 8종, 계산 모델, 결과 화면을 잇는 서비스 구조와 실측 보정" width="1800" height="832" loading="lazy"></figure>
+    </div>
+  </section>
+
+  <section class="slide" aria-label="결과 화면">
+    <div class="inner two wide">
+      <div>
+        <h2>막히는 문이 3D 공연장 위에서 보입니다</h2>
+        <ul class="points">
+          <li><b>가장 오래 기다리는 곳: 동쪽 E-7 문, 1분 35초</b><span>기둥 높이가 그 문 앞 줄의 길이입니다.</span></li>
+          <li><b>안내 인력 배치표가 바로 나옵니다</b><span>줄이 50명 넘게 생기는 곳과 시간대를 순서대로 알려 줍니다.</span></li>
+          <li><b>관객 안내 문구도 만들어 줍니다</b><span>붐비는 문을 피하는 길과 역이 붐비는 시간을 한 문단으로.</span></li>
+        </ul>
+      </div>
+      <figure><img src="img/about/result.webp" alt="병목 결과 화면: 시나리오 탭, 3D 기둥, 가장 오래 기다리는 E-7 문 표시" width="1800" height="981" loading="lazy"><figcaption>기본 운영, 관객 14,151명, 문 폭 2.35m(추정값)</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="slide" aria-label="시나리오 비교">
+    <div class="inner">
+      <h2>3층을 5분 늦게 내보내면 가장 긴 줄이 절반 아래로 줄어듭니다</h2>
+      <p class="lead">같은 공연장, 같은 관객 수에서 운영 방법만 바꿔 가장 긴 줄을 비교했습니다.</p>
+      <div class="bars" role="list">
+        <div class="bar" role="listitem"><div class="name"><b>서쪽 게이트 폐쇄</b><span>전원 퇴장 16.8분</span></div><div class="track"><div class="fill bad" style="width:100%"></div><em style="right:12px;color:#fff">1,211명 · 대기 3분 18초</em></div></div>
+        <div class="bar" role="listitem"><div class="name"><b>기본 운영</b><span>전원 퇴장 14.7분</span></div><div class="track"><div class="fill" style="width:37.7%"></div><em style="left:calc(37.7% + 10px)">456명 · 대기 1분 35초</em></div></div>
+        <div class="bar" role="listitem"><div class="name"><b>3층 5분 늦게 퇴장</b><span>전원 퇴장 17.8분</span></div><div class="track"><div class="fill ok" style="width:16.3%"></div><em style="left:calc(16.3% + 10px)">197명 · 대기 48초</em></div></div>
+        <div class="bar" role="listitem"><div class="name"><b>로이킴 공연 배치</b><span>관객 약 8,000명 · 11.8분</span></div><div class="track"><em style="left:12px">줄 없음</em></div></div>
+      </div>
+      <p class="note">막대 길이: 가장 긴 줄(명). 문 폭 1.8~2.35m, 통과 속도 0.92~1.3명/초/m로 바꾸면 전원 퇴장은 11.8~29.9분 범위에서 움직이고, 화면은 이 범위를 함께 보여 줍니다.</p>
+    </div>
+  </section>
+
+  <section class="slide" aria-label="검증">
+    <div class="inner two">
+      <div>
+        <h2>실제 공연에서 직접 모은 인구로 맞춰 봤습니다</h2>
+        <p class="lead">서울시 실시간 인구는 과거 기록이 남지 않아, 로이킴 공연 날 5분마다 직접 모았습니다. 관객은 한꺼번에 일어나지 않고 공원에 머물다 흩어졌습니다.</p>
+        <div class="figs" style="grid-template-columns:1fr">
+          <div class="fig"><b>20.3 → 2.9<small>분</small></b><span>출발 시간을 실측에 맞춘 뒤 오차 (50%·90% 시점)</span></div>
+        </div>
+      </div>
+      <figure><img src="img/about/truth.webp" alt="로이킴 공연 종료 후 공원 인구 감소 실측과 계산 곡선 비교" width="1293" height="609" loading="lazy"><figcaption>점: 실측(11/21·22), 선: 계산. 조용필 공연(11/27~29) 결과를 더할 예정입니다.</figcaption></figure>
+    </div>
+    <div class="inner check">
+      <div><b>공원 인구</b><span>90% 빠지는 데 40.8·43.3분, 보정 계산 40.7분</span></div>
+      <div><b>2025년 출차 309만 건</b><span>공연 후 급증 71일, 주차장 출구 분당 약 26대</span></div>
+      <div><b>지하철 승차</b><span>역이 가장 붐비는 시간대를 계산도 같게 예측</span></div>
+    </div>
+  </section>
+
+  <section class="slide dark" aria-label="바로 써 보기">
+    <div class="inner">
+      <h2>지금 바로 열어 보세요</h2>
+      <p class="lead">설치와 가입 없이 PC와 휴대폰 브라우저에서 계산합니다. 서버가 없어 운영비가 들지 않고, 좌석 수나 문 폭이 바뀌면 파일 몇 개만 고치면 됩니다.</p>
+      <div class="go">
+        <a class="main" href="index.html">시뮬레이터 열기</a>
+        <a id="video-link" href="#" hidden>시연 영상 (1분)</a>
+        <a href="https://github.com/D0nghyeon-Kang/kspo-dome-egress-simulator">소스 코드와 데이터</a>
+      </div>
+      <p class="meta">계획용 추정치입니다. 문 폭은 기관 회신(2026-11-23)에 따라 추정값을 쓰고, 결과는 범위로 함께 보여 줍니다.</p>
+    </div>
+  </section>
+
+</main>
+
+<nav class="nav" id="nav" aria-label="슬라이드 넘기기">
+  <a class="back" href="index.html">← 시뮬레이터</a>
+  <div class="prog" aria-hidden="true"><i id="prog"></i></div>
+  <span class="count" id="count" aria-live="polite">1 / 8</span>
+  <button type="button" id="prev" aria-label="이전 장">←</button>
+  <button type="button" id="next" aria-label="다음 장">→</button>
+</nav>
+
+<script>
+{
+  const deck = document.getElementById("deck");
+  const slides = [...deck.querySelectorAll(".slide")];
+  const nav = document.getElementById("nav");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let cur = 0;
+  const go = (i) => {
+    i = Math.max(0, Math.min(slides.length - 1, i));
+    slides[i].scrollIntoView({ behavior: reduce ? "auto" : "smooth", inline: "start", block: "nearest" });
+  };
+  const show = () => {
+    document.getElementById("count").textContent = `${cur + 1} / ${slides.length}`;
+    document.getElementById("prog").style.width = `${((cur + 1) / slides.length) * 100}%`;
+    document.getElementById("prev").disabled = cur === 0;
+    document.getElementById("next").disabled = cur === slides.length - 1;
+    nav.classList.toggle("on-dark", slides[cur].classList.contains("dark"));
+  };
+  const io = new IntersectionObserver((es) => {
+    for (const e of es) if (e.isIntersecting) { cur = slides.indexOf(e.target); show(); }
+  }, { root: deck, threshold: 0.6 });
+  slides.forEach((s) => io.observe(s));
+  document.getElementById("prev").addEventListener("click", () => go(cur - 1));
+  document.getElementById("next").addEventListener("click", () => go(cur + 1));
+  addEventListener("keydown", (e) => {
+    if (e.target.closest("input, textarea")) return;
+    if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); go(cur + 1); }
+    if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); go(cur - 1); }
+    if (e.key === "Home") go(0);
+    if (e.key === "End") go(slides.length - 1);
+  });
+  // 세로 휠도 한 장씩 넘김(트랙패드 가로 스크롤은 그대로)
+  let wheelLock = 0;
+  deck.addEventListener("wheel", (e) => {
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    const s = slides[cur];
+    if (s.scrollHeight > s.clientHeight + 4) {
+      const atTop = s.scrollTop <= 0, atBottom = s.scrollTop + s.clientHeight >= s.scrollHeight - 2;
+      if ((e.deltaY > 0 && !atBottom) || (e.deltaY < 0 && !atTop)) return;
+    }
+    e.preventDefault();
+    if (Date.now() < wheelLock) return;
+    wheelLock = Date.now() + 600;
+    go(cur + (e.deltaY > 0 ? 1 : -1));
+  }, { passive: false });
+  show();
+}
+</script>
+</body>
+</html>

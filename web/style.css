@@ -441,3 +441,6 @@ main .grid3 > .card:first-child { border-left: 0; padding-left: 0; }
 .truth-tabs[hidden] { display: none; }
 .truth-tabs button { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
 .truth-tabs button.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+.topbar .about-link { margin-left: auto; font-size: 14px; font-weight: 700; color: var(--primary); text-decoration: none; padding: 8px 4px; white-space: nowrap; }
+.topbar .about-link:hover { text-decoration: underline; text-underline-offset: 3px; }
