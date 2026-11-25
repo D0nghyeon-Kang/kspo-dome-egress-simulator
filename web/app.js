@@ -416,10 +416,19 @@ function run(name, sc, params) {
   return { name, sc, res, summary, maxQ, maxW, bins: fiveMinuteExits(res) };
 }
 
+// 1층 문(E-10~E-16)은 모든 시나리오에서 기본으로 닫아 둡니다. 이 기본값은 '폐쇄'로 세지 않고,
+// 공연 조건에서 따로 닫은 문만 보여 줍니다(관객 안내 문구에 "오늘은 E-10…E-16 이용 불가"가 늘 붙지 않게).
+function baseShut() {
+  return Object.entries(state.outside?.문_게이트 ?? {}).filter(([, g]) => g.startsWith("1-")).map(([d]) => d);
+}
+function shownClosed(sc) {
+  const list = sc["닫는_문"] ?? [], base = baseShut();
+  return base.length && base.every((d) => list.includes(d)) ? list.filter((d) => !base.includes(d)) : list;
+}
 function condText(sc) {
   const excl = new Set(sc["제외_구역"] ?? []);
   const sold = ringSections().filter((s) => !excl.has(s.id)).length;
-  const closed = sc["닫는_문"]?.length ? `폐쇄 ${sc["닫는_문"].join("·")}` : "폐쇄 없음";
+  const closed = shownClosed(sc).length ? `폐쇄 ${shownClosed(sc).join("·")}` : "폐쇄 없음";
   const dl = sc["구역_출발_지연_분"] ?? {};
   const d2 = dl["Z2-"] ?? dl["Z2"] ?? 0, d3 = dl["Z3-"] ?? dl["Z3"] ?? 0;
   const parts = [`판매 ${sold}구역${floorText(sc) ? ` + ${floorText(sc)}` : ""}`, closed, delayText(d2, d3)];
@@ -506,7 +515,7 @@ function renderResult(elapsedStep) {
     ["전체 관객", `${num(r.res.total)}명`],
     ["출발 분포", `${(sc.premove_min ?? state.params_used.premove_min).join("~")}분 · ${PROFILE_NAMES[sc.premove_profile ?? "uniform"]}`],
     ["판매 구역", (excl.size ? `${ringSections().filter((s) => !excl.has(s.id)).length}구역` : "전체") + (floorText(sc) ? ` + ${floorText(sc)}` : "")],
-    ["폐쇄 문", sc["닫는_문"]?.join(", ") || "없음"],
+    ["폐쇄 문", shownClosed(sc).join(", ") || "없음"],
     ["퇴장 시차", (() => { const dl = sc["구역_출발_지연_분"] ?? {}; return delayText(dl["Z2-"] ?? dl["Z2"] ?? 0, dl["Z3-"] ?? dl["Z3"] ?? 0); })()],
   ].map(([k, v]) => `<span>${k} <b>${esc(v)}</b></span>`).join("");
   // 결과를 한 문장으로: 몇 명이 몇 분 만에, 어디서 가장 오래 기다리나
@@ -638,7 +647,7 @@ function operationAdvice(r) {
   } else {
     lines.push("공연이 끝나면 가장 가까운 출구를 이용해 주세요. 출구마다 혼잡이 비슷합니다.");
   }
-  const closed = r.sc["닫는_문"] ?? [];
+  const closed = shownClosed(r.sc);
   if (closed.length) lines.push(`오늘은 ${closed.join(", ")} 출구를 이용할 수 없습니다.`);
   // 모두에게 '조금 머물다 출발'을 권하면 역 혼잡이 그대로 뒤로 밀릴 뿐이라, 같은 노선을 탈 수 있는 다른 역을 함께 알립니다.
   const alt = state.outside?.destinations?.find((d) => d.id.startsWith("한성백제"));
