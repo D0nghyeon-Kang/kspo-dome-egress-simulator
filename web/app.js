@@ -111,6 +111,7 @@ function fillForm() {
   $("preset").innerHTML = '<option value="all">전 좌석 판매 (기본)</option>' + presets
     .map(([k, sc]) => `<option value="${esc(k)}">${esc(sc["공연_프리셋"])}</option>`).join("");
   $("audience").value = "";
+  $("floor-n").value = "";
   $("preset-note").hidden = true;
   $("zone-count").textContent = ringSections().length;
   drawSeatMap();
@@ -122,6 +123,7 @@ $("preset").addEventListener("change", (e) => {
   const sc = state.params.scenarios[e.target.value] ?? {};
   state.unsold = new Set(sc["제외_구역"] ?? []);
   $("audience").value = sc["관객_수"] ?? "";
+  $("floor-n").value = sc["플로어_인원"] ?? "";
   const [start, end] = sc.premove_min ?? state.params.premove_min;
   $("pre0").value = start;
   $("pre1").value = end;
@@ -256,13 +258,14 @@ function delayText(d2, d3) {
 }
 function updateSummary() {
   const aud = $("audience").value;
-  $("s-people").textContent = `${num(aud === "" ? soldPeople() : Number(aud))} 명`;
+  const fl = Number($("floor-n").value) || 0;
+  $("s-people").textContent = `${num(aud === "" ? soldPeople() + fl : Number(aud))} 명`;
   $("s-zones").textContent = `${ringSections().filter((s) => !state.unsold.has(s.id)).length}구역`;
   $("s-doors").textContent = state.closed.size ? [...state.closed].join(", ") : "없음";
   $("s-delay").textContent = delayText(Number($("delay2").value), Number($("delay3").value));
   $("pre-range").textContent = `${$("pre0").value}~${$("pre1").value}`;
 }
-["audience", "delay2", "delay3", "pre0", "pre1"].forEach((id) => $(id).addEventListener("input", updateSummary));
+["audience", "floor-n", "delay2", "delay3", "pre0", "pre1"].forEach((id) => $(id).addEventListener("input", updateSummary));
 
 // ---------------------------------------------------------------- 입력 → 계산 조건
 function baseParams() {
@@ -283,7 +286,12 @@ function currentScenario() {
   if (Object.keys(delay).length) sc["구역_출발_지연_분"] = delay;
   if (state.unsold.size) sc["제외_구역"] = [...state.unsold];
   if ($("audience").value !== "") sc["관객_수"] = Number($("audience").value);
+  if (Number($("floor-n").value) > 0) sc["플로어_인원"] = Number($("floor-n").value);
   const preset = state.params.scenarios[$("preset").value];
+  // 불러온 공연 배치의 구역별 인원은 관객 수·플로어 인원을 그대로 둘 때만 이어서 씀
+  if (preset?.["구역군_인원"] && preset["관객_수"] === sc["관객_수"] && (preset["플로어_인원"] ?? 0) === (sc["플로어_인원"] ?? 0)) {
+    sc["구역군_인원"] = preset["구역군_인원"];
+  }
   if (preset?.["입력_근거"] && preset["관객_수"] === sc["관객_수"]
       && sc.premove_min.every((v, i) => v === (preset.premove_min ?? state.params.premove_min)[i])) {
     sc["입력_근거"] = preset["입력_근거"];
@@ -310,6 +318,7 @@ function condText(sc) {
   const d2 = dl["Z2-"] ?? dl["Z2"] ?? 0, d3 = dl["Z3-"] ?? dl["Z3"] ?? 0;
   const parts = [`판매 ${sold}구역`, closed, delayText(d2, d3)];
   if (sc["관객_수"]) parts.push(`관객 ${num(sc["관객_수"])}명`);
+  if (sc["플로어_인원"]) parts.push(`플로어 ${num(sc["플로어_인원"])}명`);
   const zg = Object.keys(sc["구역_게이트"] ?? {}).length;
   if (zg) parts.push(`출구 배정 ${zg}구역`);
   return parts.join(" · ");
@@ -349,7 +358,7 @@ function kpiCards(r) {
   return [
     ["전원 퇴장 시간", (r.res.finishS / 60).toFixed(1), "분", "전체 관객 퇴장 완료"],
     ["90% 퇴장 시간", (r.res.t90S / 60).toFixed(1), "분", "대부분 관객의 퇴장 완료 시점"],
-    ["최대 대기 시간", r.maxW >= 60 ? (r.maxW / 60).toFixed(1) : Math.round(r.maxW), r.maxW >= 60 ? "분" : "초", "가장 오래 대기한 구간 기준"],
+    ["최대 대기 시간", fmtWait(r.maxW), "", "가장 오래 대기한 구간 기준"],
     ["최대 대기 인원", num(r.maxQ), "명", "병목 구간의 최대 줄"],
   ];
 }

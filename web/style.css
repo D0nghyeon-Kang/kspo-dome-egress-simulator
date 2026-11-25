@@ -52,7 +52,8 @@ input[type=number], select { font: inherit; padding: 7px 10px; border: 1px solid
 input[type=number] { width: 72px; }
 .inline input { width: 56px; text-align: center; }
 .row-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--soft); border-radius: 8px; padding: 12px; margin-top: 8px; }
-.row-box input { width: 150px; }
+.row-box input { width: 100%; }
+.row-box .mini { flex: 1; display: grid; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 500; }
 .pill { display: inline-block; padding: 6px 14px; border-radius: 6px; background: var(--chip); border: 1px solid var(--chip-line); color: var(--primary); font-size: 13px; font-weight: 500; }
 .pill.muted { color: var(--muted); background: var(--shut-bg); border-color: var(--shut); }
 
