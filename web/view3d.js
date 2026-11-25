@@ -166,7 +166,7 @@ export async function mount(host, doorsPx, onProgress) {
         const col = COLORS[key] ?? COLORS.open;
         m.pillar.material.color.setHex(col);
         m.disc.material.color.setHex(col);
-        m.h = Math.max(1, Math.min(40, Math.sqrt(s.q ?? 0) * 2.2));
+        m.h = 1 + Math.min(300, s.q ?? 0) * 0.13; // 줄 선 인원에 비례(300명부터는 같은 높이)
         m.tag.textContent = `${d} ${s.text ?? ""}`;
         m.tag.className = `tag3d ${key}${s.cls.includes("sel") ? " sel" : ""}`;
       }

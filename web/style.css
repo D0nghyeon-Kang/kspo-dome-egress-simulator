@@ -1,6 +1,6 @@
 /* 팀 와이어프레임(Figma 'KSPO DOME 퇴장 안전 시뮬레이터 - 와이어프레임') 변수값 그대로. */
 :root {
-  --navy: #1b2433; --bg: #f4f6f9; --card: #ffffff; --line: #dde2e9; --ink: #2b3038; --muted: #6b7482; --soft: #f4f6f9;
+  --navy: #1b2433; --bg: #f4f6f9; --card: #ffffff; --line: #dde2e9; --ink: #2b3038; --muted: #5b6676; --soft: #f4f6f9;
   --primary: #4a6285; --primary-ink: #ffffff; --accent: #4a6285; --chip: #e4eaf3; --chip-line: #4a6285;
   --ok: #3fa866; --mid: #e3ae18; --bad: #d64545; --shut: #b8bfca; --shut-bg: #eceff3;
   --r: 12px;
@@ -170,7 +170,7 @@ figcaption { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
 .ab.on { background: var(--primary); border-color: var(--primary); color: #fff; }
 tr.picked td { background: #f6f8fc; }
 .tag { font-size: 11px; background: var(--ink); color: #fff; border-radius: 4px; padding: 1px 6px; margin-left: 4px; }
-.worse { color: var(--bad); } .better { color: var(--ok); }
+.worse { color: #b33232; } .better { color: #2a7d4a; }
 .letter { font-style: normal; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 12px; }
 .mini-plan { max-height: 240px; margin: 6px 0 10px; }
 .diff-row { padding: 12px 0; border-bottom: 1px solid var(--line); }
@@ -189,11 +189,11 @@ tr.picked td { background: #f6f8fc; }
 .a4 .kpis4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
 .a4 .cell b { font-size: 20px; }
 .a4 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.a4 h4 { font-size: 12.5px; margin: 12px 0 6px; }
+.a4 h4, .a4 h2.a4h { font-size: 12.5px; margin: 12px 0 6px; }
 .a4 .tbl td, .a4 .tbl th { padding: 6px 8px; font-size: 11px; }
 .a4 .kv th { width: 110px; background: var(--soft); color: var(--ink); font-weight: 600; }
 .a4 .fine { color: var(--muted); font-size: 10px; margin-top: 10px; }
-.a4 .page-foot { position: absolute; left: 14mm; right: 14mm; bottom: 8mm; display: flex; justify-content: space-between; color: #9aa1ad; font-size: 10px; margin: 0; }
+.a4 .page-foot { position: absolute; left: 14mm; right: 14mm; bottom: 8mm; display: flex; justify-content: space-between; color: #5b6676; font-size: 10px; margin: 0; }
 
 footer { color: var(--muted); font-size: 12px; padding: 12px 32px 24px; }
 
@@ -386,9 +386,9 @@ main .grid3 > .card:first-child { border-left: 0; padding-left: 0; }
 .view3d canvas:active { cursor: grabbing; }
 .view3d .labels { position: absolute; inset: 0; pointer-events: none; }
 .tag3d { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 5px; background: #fff; color: var(--navy); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
-.tag3d.ok { background: var(--ok); color: #fff; border-color: var(--ok); }
-.tag3d.mid { background: var(--mid); color: #fff; border-color: var(--mid); }
-.tag3d.bad { background: var(--bad); color: #fff; border-color: var(--bad); }
+.tag3d.ok { background: #2a7d4a; color: #fff; border-color: #2a7d4a; }
+.tag3d.mid { background: var(--mid); color: var(--navy); border-color: var(--mid); }
+.tag3d.bad { background: #c0392b; color: #fff; border-color: #c0392b; }
 .tag3d.shut { background: var(--shut-bg); color: var(--muted); }
 .tag3d.sel { outline: 2px solid var(--navy); }
 .v3-status { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--muted); font-size: 14px; }

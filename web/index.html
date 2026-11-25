@@ -69,9 +69,9 @@
               <h3>3. 퇴장 시차</h3>
               <p class="sub">공연이 끝난 뒤 몇 분 뒤에 퇴장을 시작하는지 입력하세요.</p>
               <p class="lbl">2층 객석 (S01~S22 · 장애인석)</p>
-              <p class="inline">종료 후 <input type="number" id="delay2" min="0" step="1" value="0"> 분 뒤 퇴장 시작</p>
+              <p class="inline">종료 후 <input type="number" id="delay2" min="0" step="1" value="0" aria-label="2층 객석 종료 후 퇴장 시작(분)"> 분 뒤 퇴장 시작</p>
               <p class="lbl">3층 객석 (S23~S52 · BOX)</p>
-              <p class="inline">종료 후 <input type="number" id="delay3" min="0" step="1" value="0"> 분 뒤 퇴장 시작</p>
+              <p class="inline">종료 후 <input type="number" id="delay3" min="0" step="1" value="0" aria-label="3층 객석 종료 후 퇴장 시작(분)"> 분 뒤 퇴장 시작</p>
               <p class="hint">시차가 0분이어도 관객은 종료 후 <span id="pre-range">0~10</span>분에 걸쳐 나눠서 일어납니다.</p>
               <div class="depart" aria-label="층별로 자리에서 일어나는 시간대">
                 <p class="lbl">자리에서 일어나는 시간대</p>
@@ -148,9 +148,9 @@
               <canvas aria-label="KSPO DOME 3D 모델 위 외부 문별 대기 줄"></canvas>
               <div class="labels"></div>
               <p class="v3-status" id="v3-status">3D 모델을 불러오는 중입니다</p>
-              <p class="v3-hint">끌어서 돌리고, 휠이나 두 손가락으로 확대합니다. 지붕은 걷어 냈고, 기둥 높이는 그 문 앞 줄의 길이입니다.</p>
+              <p class="v3-hint">끌어서 돌리고, 휠이나 두 손가락으로 확대합니다. 지붕은 걷어 냈고, 기둥 높이는 그 문 앞에 줄 선 인원에 비례합니다(300명부터는 같은 높이).</p>
             </div>
-            <svg id="plan" viewBox="0 0 520 400" role="img" aria-label="2층 평면도 위 외부 문별 퇴장 재생"></svg>
+            <svg id="plan" viewBox="0 0 520 400" role="group" aria-label="2층 평면도 위 외부 문별 퇴장 재생"></svg>
             <p class="legend"><span><i class="sw ok"></i>원활 · 30초 미만</span> <span><i class="sw mid"></i>주의 · 30초~2분 미만</span> <span><i class="sw bad"></i>혼잡 · 2분 이상</span> <span><i class="sw shut"></i>폐쇄</span></p>
           </div>
           <div class="hero-side">
@@ -304,7 +304,7 @@
                 <li><span class="when">공연 3~4주 전 · 대관 확정</span><p>기획사에게 받은 무대 배치와 판매 구역을 <button type="button" class="link" data-go="input">공연 조건</button>에 넣습니다.</p></li>
                 <li><span class="when">같은 날</span><p><button type="button" class="link" data-go="result">병목 결과</button>에서 막히는 문과 시간대를 보고, 안내 인력 배치표와 관객 안내 문구를 받습니다.</p></li>
                 <li><span class="when">운영 회의</span><p>게이트를 닫아야 하는 날(공사·출연자 동선)이나 3층 시차 퇴장을 <button type="button" class="link" data-go="compare">시나리오 비교</button>로 맞대 봅니다.</p></li>
-                <li><span class="when">공연 1주 전</span><p>이 보고서를 안전관리 회의 자료로 쓰고, 연말 재해대처계획(12월 31일 신고)의 피난 계획에 첨부합니다.</p></li>
+                <li><span class="when">공연 1주 전</span><p>이 보고서를 안전관리 회의 자료로 쓰고, 연말 재해대처계획(12월 31일 신고)의 인명피해 방지조치 근거로 첨부합니다. 화재 등 비상 대피 계산은 다루지 않습니다.</p></li>
                 <li><span class="when">공연 다음 날</span><p>공원 실시간 인구로 실제 퇴장 시간을 확인하고, 다음 공연의 기준값을 고칩니다.</p></li>
               </ol>
             </div>

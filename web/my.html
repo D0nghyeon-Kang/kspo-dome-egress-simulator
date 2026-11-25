@@ -51,6 +51,7 @@
     .stats span { display: block; font-size: 13px; color: var(--muted); }
     .stats b { display: block; font-size: clamp(26px, 8vw, 34px); font-weight: 900; letter-spacing: -0.02em; line-height: 1.2; margin-top: 2px; font-variant-numeric: tabular-nums; }
     .stats b.ok { color: #2f8a52; } .stats b.mid { color: #9a7409; } .stats b.bad { color: var(--bad); }
+    .acc-note { text-align: left; font-size: 14px; background: #e4eaf3; color: var(--ink); border-radius: 10px; padding: 10px 12px; margin: 14px 0 0; }
     .pilot { font-size: 13px; color: #8a6400; background: #fbf1d3; border-radius: 8px; padding: 8px 12px; margin: 0 0 16px; }
     .fine { font-size: 13px; color: var(--muted); margin-top: 18px; }
     .fine a { color: var(--primary); font-weight: 700; }
@@ -66,7 +67,7 @@
   <p class="pilot" data-i="pilot">시범 화면입니다. 실제 공연의 공식 안내가 아니며, 공연장이 출구 배정을 도입했을 때의 모습을 보여 줍니다.</p>
   <p class="lead" data-i="lead">KSPO DOME 좌석 구역을 고르면 나가실 출구와 덜 기다리는 시간을 알려 드립니다.</p>
   <label for="sec" data-i="secLabel">내 좌석 구역</label>
-  <select id="sec"><option value="">구역을 고르세요 (티켓에 적힌 구역 번호)</option></select>
+  <select id="sec" aria-busy="true"><option value="">불러오는 중…</option></select>
 
   <section class="card" id="out" hidden aria-live="polite">
     <svg class="ring" viewBox="0 0 240 240" role="img" aria-label="공연장 출구 위치">
@@ -79,11 +80,12 @@
     </svg>
     <div class="lbl" data-i="exitLabel">나가실 출구</div>
     <div id="gate" class="gate"></div>
-    <span id="why" class="why" hidden data-i="why">혼잡을 나누려고 제안하는 출구예요</span>
+    <span id="why" class="why" hidden data-i="why">가까운 출구보다 덜 기다려 더 빨리 나가요</span>
     <div class="stats">
-      <div><span data-i="statWait">출구 앞 대기</span><b id="st-wait"></b></div>
+      <div><span data-i="statWait">나가는 길 대기</span><b id="st-wait"></b></div>
       <div><span data-i="statWalk">올림픽공원역까지</span><b id="st-walk"></b></div>
     </div>
+    <p id="acc-note" class="acc-note" hidden></p>
     <dl class="rows">
       <div class="row"><dt data-i="rowWait">바로 나가면</dt><dd id="wait"></dd></div>
       <div class="row"><dt data-i="rowCalm">여유 있게</dt><dd id="calm"></dd></div>
@@ -93,39 +95,47 @@
   <p class="fine"><span data-i="fine">좌석이 모두 찬 공연을 기준으로 계산한 안내입니다. 공연 날에는 현장 안내 요원의 안내를 먼저 따라 주세요. 이 안내는 모든 관객이 구역마다 정해진 출구를 쓸 때 가장 잘 맞습니다.</span> <a href="about.html" data-i="how">이 계산은 어떻게 하나요?</a></p>
 </main>
 <script type="module">
-import { parseCSV, readSeats, readLinks, mergeParams, simulate, OUT } from "./egress.js";
+import { nextHops, parseCSV, readSeats, readLinks, mergeParams, simulate, OUT } from "./egress.js";
 const $ = (id) => document.getElementById(id);
 const T = {
   ko: {
     kicker: "KSPO DOME · 공연 후 퇴장 안내", title: "공연이 끝나면,<br>내 자리에서 나가는 길",
     lead: "KSPO DOME 좌석 구역을 고르면 나가실 출구와 덜 기다리는 시간을 알려 드립니다.", secLabel: "내 좌석 구역",
     pick: "구역을 고르세요 (티켓에 적힌 구역 번호)", floor: (f) => `${f}층`, sec: (n) => `${n}구역`, stage: "무대",
-    exitLabel: "나가실 출구", why: "혼잡을 나누려고 제안하는 출구예요", statWait: "출구 앞 대기", statWalk: "올림픽공원역까지 도보",
+    exitLabel: "나가실 출구", why: "가까운 출구보다 덜 기다려 더 빨리 나가요", statWait: "나가는 길 대기", statWalk: "올림픽공원역까지 도보",
     rowWait: "바로 나가면", rowCalm: "여유 있게", rowDest: "역·주차장",
     gate: { "G-2-1": "서쪽 2-1문", "G-2-2": "북쪽 2-2문", "G-2-3": "동쪽 2-3문" },
     level: { ok: "원활 · 30초 미만", mid: "주의 · 30초~2분", bad: "혼잡 · 2분 이상" },
     none: "거의 없음", min: (n) => `${n}분`, sec_: (n) => `${n}초`, walk: (n) => `걸어서 ${n}분`,
-    waitNone: "거의 기다리지 않아요", waitSome: (w, m) => `출구 앞에서 <b>최대 ${w}</b> 정도 기다려요. 종료 후 ${m}분 무렵이 가장 붐벼요`,
+    waitNone: "거의 기다리지 않아요", waitSome: (w, m) => `복도와 출구에서 <b>최대 ${w}</b> 정도 기다려요. 종료 후 ${m}분 무렵이 가장 붐벼요`,
     calmNow: "줄이 금방 줄어요. 바로 나가셔도 괜찮아요", calmLater: (m) => `공연이 끝나고 <b>${m}분</b>쯤 뒤에 일어나시면 줄이 거의 없어요`,
     dest: (st, pk) => `올림픽공원역까지 걸어서 약 <b>${st}분</b>${pk != null ? ` · 주차장까지 약 ${pk}분` : ""}`,
     fine: "좌석이 모두 찬 공연을 기준으로 계산한 안내입니다. 공연 날에는 현장 안내 요원의 안내를 먼저 따라 주세요. 이 안내는 모든 관객이 구역마다 정해진 출구를 쓸 때 가장 잘 맞습니다.",
     pilot: "시범 화면입니다. 실제 공연의 공식 안내가 아니며, 공연장이 출구 배정을 도입했을 때의 모습을 보여 줍니다.",
+    floorGroup: "플로어", floorOpt: "플로어 (1층)", floorGate: "서쪽 2-1문 또는 동쪽 2-3문", or: " 또는 ", split: "두 출구까지 거리가 거의 같아 어느 쪽도 괜찮아요",
+    floorNote: "플로어는 공연마다 배치와 출구가 달라요. 이 화면은 플로어 관객이 서쪽 2-1문과 동쪽 2-3문으로 절반씩 나간다고 가정하고, 둘 중 더 붐비는 쪽의 대기를 보여 줘요. 좌석이 모두 찬 경우로 계산해서, 플로어 인원이 더해지면 대기가 조금 늘 수 있어요. 공연 날 현장 안내와 입장했던 게이트를 먼저 확인해 주세요.",
+    accGroup: "휠체어석", acc: "2층 휠체어석 (장애인석)",
+    accNote: (m) => `엘리베이터·경사로 위치는 공개 도면에 없어 이 화면은 휠체어 동선을 안내하지 못해요. 공연이 끝나면 자리에서 현장 안내 요원에게 휠체어 동선을 요청해 주세요.${m ? ` 출구 앞 줄은 종료 후 약 ${m}분이면 풀려요.` : ""} 올림픽공원역 지상 엘리베이터는 2번 출구(5호선)와 3·4번 출구(9호선)에 있어요(서울교통공사 공개 자료).`,
     how: "이 계산은 어떻게 하나요?", ring: "공연장 출구 위치", switchTo: "EN", switchLabel: "Switch to English",
   },
   en: {
     kicker: "KSPO DOME · After-show exit guide", title: "After the show,<br>your way out from your seat",
     lead: "Pick your seating section at KSPO DOME to see which exit to use and when the lines are shorter.", secLabel: "My seating section",
     pick: "Choose a section (the number on your ticket)", floor: (f) => `Level ${f}`, sec: (n) => `Section ${n}`, stage: "Stage",
-    exitLabel: "Your exit", why: "Suggested to spread out the crowd", statWait: "Wait at the exit", statWalk: "Walk to the station",
+    exitLabel: "Your exit", why: "Less waiting than the nearest exit, so you get out sooner", statWait: "Wait on the way out", statWalk: "Walk to the station",
     rowWait: "Leaving now", rowCalm: "No rush", rowDest: "Subway · parking",
     gate: { "G-2-1": "West Gate 2-1", "G-2-2": "North Gate 2-2", "G-2-3": "East Gate 2-3" },
     level: { ok: "Smooth · under 30 s", mid: "Busy · 30 s–2 min", bad: "Crowded · over 2 min" },
     none: "Almost none", min: (n) => `${n} min`, sec_: (n) => `${n} s`, walk: (n) => `${n} min walk`,
-    waitNone: "You will hardly wait", waitSome: (w, m) => `Expect to wait up to <b>${w}</b> at the exit. Busiest about ${m} min after the show`,
+    waitNone: "You will hardly wait", waitSome: (w, m) => `Expect to wait up to <b>${w}</b> in the corridor and at the exit. Busiest about ${m} min after the show`,
     calmNow: "The line clears quickly. Leaving right away is fine", calmLater: (m) => `Stand up about <b>${m} min</b> after the show and the line will be almost gone`,
     dest: (st, pk) => `About <b>${st} min</b> on foot to Olympic Park Station${pk != null ? ` · about ${pk} min to the parking lot` : ""}`,
     fine: "Based on a sold-out show. On the day, follow the on-site staff first. This guide works best when everyone uses the exit assigned to their section.",
     pilot: "Demo screen. This is not official guidance for any show; it shows how exit assignment would look if the venue adopted it.",
+    floorGroup: "Floor", floorOpt: "Floor (Level 1)", floorGate: "West Gate 2-1 or East Gate 2-3", or: " or ", split: "Both exits are about the same distance, so either is fine",
+    floorNote: "Floor layouts and exits change with every show. This screen assumes floor guests leave half through West Gate 2-1 and half through East Gate 2-3, and shows the wait at the busier one. It is calculated for a sold-out seating bowl, so floor guests may add a little to the wait. On the day, check on-site signs and the gate you came in through.",
+    accGroup: "Wheelchair seating", acc: "Level 2 wheelchair seating",
+    accNote: (m) => `Public floor plans do not show elevators or ramps, so this screen cannot guide a wheelchair route. After the show, please ask on-site staff for the wheelchair route.${m ? ` The line at the exit clears about ${m} min after the show.` : ""} At Olympic Park Station, street-level elevators are at Exit 2 (Line 5) and Exits 3 and 4 (Line 9), per Seoul Metro open data.`,
     how: "How is this calculated?", ring: "Exit locations in the arena", switchTo: "한국어", switchLabel: "한국어로 보기",
   },
 };
@@ -166,13 +176,17 @@ const dists = Object.fromEntries(halls.map((h) => [h, distFrom(h)]));
 const secOf = (z) => z.split("-").slice(0, 2).join("-");
 const secs = new Map();
 for (const [z, n] of Object.entries(net.zones)) {
-  if (!/^Z\d-S\d+$/.test(secOf(z))) continue;
+  if (!/^Z\d-(S\d+|ACC)$/.test(secOf(z))) continue;
   const s = secs.get(secOf(z)) ?? { id: secOf(z), seats: 0, d: {} };
   s.seats += n;
   for (const h of halls) s.d[h] = Math.min(s.d[h] ?? Infinity, dists[h].get(z) ?? Infinity);
   secs.set(s.id, s);
 }
-const gateOf = (s) => assigned[s.id] ?? halls.reduce((a, b) => (s.d[b] < s.d[a] ? b : a));
+secs.set("FLOOR", { id: "FLOOR", floor: true });
+// 플로어는 공연마다 배치가 달라, 계산 가정(서쪽 2-1문·동쪽 2-3문으로 절반씩) 중 더 붐비는 쪽 기준으로 안내합니다.
+const gateOf = (s) => s.floor
+  ? ["G-2-1", "G-2-3"].reduce((a, b) => (Math.max(0, ...(gateQueue[b] ?? [0]).filter(Number.isFinite)) > Math.max(0, ...(gateQueue[a] ?? [0]).filter(Number.isFinite)) ? b : a))
+  : hallsOf(s)[0];
 
 // 게이트별 분당 줄(게이트 홀로 들어가는 복도 + 홀→방풍실 + 방풍실→밖)
 const gateQueue = {};
@@ -183,6 +197,32 @@ for (const t of res.timeline) {
   if (!hall) continue;
   (gateQueue[hall] ??= [])[t.분] = ((gateQueue[hall]?.[t.분]) ?? 0) + t.대기_인원;
 }
+// 구역마다 실제로 지나는 길(배정 게이트 포함)의 대기. 본 화면의 '최대 대기'와 같은 기준이라
+// 게이트 앞 줄이 짧아도 가는 길의 복도 줄(예: 배정 후 C-2-10→C-2-11 31초)을 놓치지 않습니다.
+const hopsBy = {};
+const hopsFor = (g) => (hopsBy[g] ??= nextHops(net, new Set(g ? halls.filter((h) => h !== g) : []), params));
+const zonesOf = (id) => Object.keys(net.zones).filter((z) => secOf(z) === id);
+// 배정이 없는 구역은 계산과 똑같이 안내합니다. 두 게이트까지 거리가 거의 같으면 계산도 관객을 나눠 보내므로
+// (예: 36구역 북쪽·동쪽 반반) 한쪽만 알려 주지 않고 두 출구를 함께 보여 줍니다. 한쪽으로 몰아 안내하면 계산과 달라집니다.
+const hallsOf = (s) => {
+  if (assigned[s.id]) return [assigned[s.id]];
+  const H = hopsFor(""), share = {};
+  const st = zonesOf(s.id).map((z) => [z, net.zones[z]]);
+  while (st.length) { const [n, f] = st.pop(); for (const [m, w] of H[n] ?? []) { if (halls.includes(m)) share[m] = (share[m] ?? 0) + f * w; else if (m !== OUT) st.push([m, f * w]); } }
+  const tot = Object.values(share).reduce((a, b) => a + b, 0) || 1;
+  const order = [...halls].sort((a, b) => (share[b] ?? 0) - (share[a] ?? 0) || s.d[a] - s.d[b]);
+  const many = order.filter((h) => (share[h] ?? 0) / tot >= 0.25);
+  return many.length ? many : order.slice(0, 1);
+};
+// 안내한 게이트로 가는 길만 따라갑니다(다른 게이트 홀로 갈라지는 길은 뺌)
+const routeOf = (id, allowed) => {
+  const H = hopsFor(assigned[id] ?? ""), seen = new Set();
+  const st = zonesOf(id);
+  while (st.length) { const n = st.pop(); for (const [m] of H[n] ?? []) { if (halls.includes(m) && !allowed.includes(m)) continue; const k = `${n}→${m}`; if (seen.has(k)) continue; seen.add(k); if (m !== OUT) st.push(m); } }
+  return seen;
+};
+const perMin = {};
+for (const t of res.timeline) (perMin[t.선] ??= [])[t.분] = t.대기_인원;
 const flow = {}; // 게이트 홀의 초당 통과 인원(외부 문 3곳 합)
 for (const l of net.links) if (l.b === OUT || l.a === OUT) {
   const door = l.a === OUT ? l.b : l.a;
@@ -190,10 +230,10 @@ for (const l of net.links) if (l.b === OUT || l.a === OUT) {
   if (hall) flow[hall] = (flow[hall] ?? 0) + params.specific_flow[l.kind] * Math.max(l.width_m - 2 * params.boundary_m, 0);
 }
 
-const opts = [...secs.values()].sort((a, b) => Number(a.id.slice(4)) - Number(b.id.slice(4)));
+const opts = [...secs.values()].filter((s) => s.id !== "Z2-ACC" && !s.floor).sort((a, b) => Number(a.id.slice(4)) - Number(b.id.slice(4)));
 const fillOptions = () => {
   const cur = $("sec").value;
-  $("sec").innerHTML = `<option value="">${L().pick}</option>` + ["2", "3"].map((f) => `<optgroup label="${L().floor(f)}">${opts.filter((s) => s.id[1] === f).map((s) => `<option value="${s.id}">${L().sec(Number(s.id.slice(4)))}</option>`).join("")}</optgroup>`).join("");
+  $("sec").innerHTML = `<option value="">${L().pick}</option>` + ["2", "3"].map((f) => `<optgroup label="${L().floor(f)}">${opts.filter((s) => s.id[1] === f).map((s) => `<option value="${s.id}">${L().sec(Number(s.id.slice(4)))}</option>`).join("")}</optgroup>`).join("") + `<optgroup label="${L().floorGroup}"><option value="FLOOR">${L().floorOpt}</option></optgroup>` + (secs.has("Z2-ACC") ? `<optgroup label="${L().accGroup}"><option value="Z2-ACC">${L().acc}</option></optgroup>` : "");
   $("sec").value = cur;
 };
 const applyLang = () => {
@@ -203,6 +243,7 @@ const applyLang = () => {
   document.querySelectorAll(".ring text[data-g]").forEach((n) => { n.textContent = lang === "ko" ? GATE_KEY[n.dataset.g] : `Gate ${GATE_KEY[n.dataset.g].replace("문", "")}`; });
   $("lang").textContent = L().switchTo; $("lang").setAttribute("aria-label", L().switchLabel);
   fillOptions();
+  $("sec").removeAttribute("aria-busy");
   if ($("sec").value) show($("sec").value);
 };
 
@@ -210,16 +251,30 @@ const show = (id) => {
   const s = secs.get(id);
   if (!s) { $("out").hidden = true; return; }
   const hall = gateOf(s);
-  const q = gateQueue[hall] ?? [];
+  const shown = s.floor ? ["G-2-1", "G-2-3"] : hallsOf(s);
+  let q, waitS;
+  if (s.floor) {
+    q = gateQueue[hall] ?? [];
+    waitS = flow[hall] ? Math.max(0, ...q.filter(Number.isFinite)) / flow[hall] : 0;
+  } else {
+    const route = routeOf(id, shown);
+    q = []; waitS = 0;
+    for (const k of route) {
+      waitS = Math.max(waitS, res.maxWait[k] ?? 0);
+      (perMin[k] ?? []).forEach((v, m) => { q[m] = (q[m] ?? 0) + (v ?? 0); });
+    }
+  }
   const peak = Math.max(0, ...q.filter(Number.isFinite));
   const peakMin = q.indexOf(peak);
-  const waitS = flow[hall] ? peak / flow[hall] : 0;
+  // 화면에 보이는 숫자(10초 단위)로 등급을 정해, 같은 '30초'가 구역마다 다른 색으로 나오지 않게 합니다
+  if (waitS < 60) waitS = Math.round(waitS / 10) * 10;
   const level = waitS < 30 ? "ok" : waitS < 120 ? "mid" : "bad";
   let calmAt = 0;
   for (let m = q.length - 1; m >= 0; m--) if ((q[m] ?? 0) >= 30) { calmAt = m + 1; break; }
-  $("gate").textContent = GATE[hall];
-  document.querySelectorAll(".ring [data-g]").forEach((n) => { const on = n.dataset.g === hall; n.classList.toggle("on", on); if (n.tagName === "circle") n.setAttribute("r", on ? 14 : 9); });
-  $("why").hidden = !assigned[id];
+  $("gate").textContent = s.floor ? L().floorGate : shown.map((h) => GATE[h]).join(L().or);
+  document.querySelectorAll(".ring [data-g]").forEach((n) => { const on = shown.includes(n.dataset.g); n.classList.toggle("on", on); if (n.tagName === "circle") n.setAttribute("r", on ? 14 : 9); });
+  $("why").hidden = !assigned[id] && shown.length < 2;
+  $("why").textContent = assigned[id] ? L().why : L().split;
   const t = L();
   const waitTxt = waitS >= 60 ? t.min(Math.round(waitS / 60)) : t.sec_(Math.max(10, Math.round(waitS / 10) * 10));
   const lv = waitS < 15 ? "ok" : level;
@@ -234,6 +289,10 @@ const show = (id) => {
   $("st-wait").textContent = waitS < 15 ? t.none : waitTxt;
   $("st-wait").className = lv;
   $("st-walk").textContent = t.min(stMin);
+  let clearAt = 0;
+  for (let m = q.length - 1; m >= 0; m--) if ((q[m] ?? 0) >= 1) { clearAt = m + 1; break; }
+  $("acc-note").hidden = id !== "Z2-ACC" && !s.floor;
+  $("acc-note").textContent = id === "Z2-ACC" ? t.accNote(clearAt) : s.floor ? t.floorNote : "";
   $("out").hidden = false;
   try { history.replaceState(null, "", `#${id}`); } catch {}
 };
