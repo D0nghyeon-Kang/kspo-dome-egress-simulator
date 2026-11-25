@@ -1,5 +1,5 @@
 // 화면: 입력 → 계산(egress.js) → 병목 결과·공연장 밖(outside.js) → 시나리오 비교 → 보고서.
-// 화면 구성은 정희원 와이어프레임(Figma, 2026-11-22)을 따릅니다.
+// 화면 구성은 팀 와이어프레임(Figma, 2026-11-22)을 따릅니다.
 import { parseCSV, readSeats, readLinks, mergeParams, simulate, summarize, OUT } from "./egress.js";
 import { outsideFlow } from "./outside.js";
 
@@ -198,7 +198,7 @@ function toggleSection(e) {
 $("seat-map").addEventListener("click", toggleSection);
 $("seat-map").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleSection(e); } });
 
-// 2층 평면도(정희원 Figma 'PlanImage 2F') 위에 외부 문 칩을 올립니다. 좌표는 그림 픽셀 기준.
+// 2층 평면도(Figma 'PlanImage 2F') 위에 외부 문 칩을 올립니다. 좌표는 그림 픽셀 기준.
 const PLAN = {
   src: "img/plan2f.png", w: 1560, h: 1440,
   view: "-280 -110 2120 1550",

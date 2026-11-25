@@ -1,5 +1,5 @@
 // 3D 보기: 기관 실감형 콘텐츠(KSPO DOME 3D 모델)를 띄우고, 외부 문 위치에 재생 상태를 기둥으로 표시합니다.
-// 모델은 정희원이 정리한 kspodome.glb를 웹용으로 줄인 것(models/kspodome.glb, meshopt 압축).
+// 모델은 기관 실감형 콘텐츠를 정리한 kspodome.glb를 웹용으로 줄인 것(models/kspodome.glb, meshopt 압축).
 // 평면도 그림(img/plan2f.png) 좌표 → 모델 좌표: 1m = 8.36px, 그림 중심 (770, 790) = 모델 (106, -71). 위쪽이 북쪽(-z).
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
