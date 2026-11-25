@@ -723,20 +723,24 @@ $("dest-inputs").addEventListener("change", (e) => {
   renderReport();
 });
 
-const DEST_COLORS = ["#3b5b92", "#7a5cc2", "#2c8a8a", "#c0702c", "#8a94a6", "#b8478a"];
+const DEST_COLORS = ["#1b2433", "#3f7fbf", "#8fbbe3", "#4a6285", "#b8bfca", "#6b7482"];
+const DEST_DASH = (id) => (/주차|차량/.test(id) ? "6 4" : "");
 
 function drawOutsideChart(id, bins, curves) {
   const W = 640, H = 260, L = 52, B = 28, T = 10, R = 10;
-  const maxV = Math.max(1, ...curves.flatMap((r) => r.series));
+  const raw = Math.max(1, ...curves.flatMap((r) => r.series));
+  const mag = 10 ** Math.floor(Math.log10(raw / 3)), step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => raw / s <= 4), step1 = Math.max(1, step);
+  const maxV = Math.ceil(raw / step1) * step1;
+  const ticks = Array.from({ length: Math.round(maxV / step1) + 1 }, (_, i) => i * step1);
   const nb = bins.length;
   const x = (i) => L + ((i + 0.5) / nb) * (W - L - R);
   const y = (v) => H - B - (v / maxV) * (H - B - T);
   let svg = "";
-  for (const f of [0, 0.5, 1]) svg += `<line x1="${L}" x2="${W - R}" y1="${y(f * maxV)}" y2="${y(f * maxV)}" class="grid"/><text x="${L - 6}" y="${y(f * maxV) + 4}" class="axis" text-anchor="end">${num(f * maxV)}</text>`;
+  for (const v of ticks) svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${L - 6}" y="${y(v) + 4}" class="axis" text-anchor="end">${num(v)}</text>`;
   bins.forEach((m, i) => { if (i % 2 === 0) svg += `<text x="${x(i)}" y="${H - 8}" class="axis" text-anchor="middle">${m}분</text>`; });
   curves.forEach((r, k) => {
     const pts = r.series.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
-    svg += `<polyline points="${pts}" fill="none" stroke="${DEST_COLORS[k % DEST_COLORS.length]}" stroke-width="2"/>`;
+    svg += `<polyline points="${pts}" fill="none" stroke="${DEST_COLORS[k % DEST_COLORS.length]}" stroke-width="${k === 0 ? 3 : 2}" stroke-dasharray="${DEST_DASH(r.id ?? "")}" stroke-linejoin="round"/>`;
   });
   $(id).innerHTML = svg;
 }
@@ -748,9 +752,9 @@ function renderOutside() {
   if (!state.last || !state.outside) return;
   const flow = outsideFlow(state.last.res, state.outside.destinations, state.outside.binMin ?? 5, state.outside.문_게이트);
   state.lastOutside = flow;
-  drawOutsideChart("outside-chart", flow.bins, flow.rows.map((r) => r.arrival));
+  drawOutsideChart("outside-chart", flow.bins, flow.rows.map((r) => ({ ...r.arrival, id: r.id })));
   $("outside-caption").textContent = `${flow.binMin}분 동안 도착하는 인원, 가로축은 공연이 끝난 뒤 지난 시간`;
-  $("outside-legend").innerHTML = flow.rows.map((r, k) => `<span><i class="ln" style="background:${DEST_COLORS[k % DEST_COLORS.length]}"></i>${esc(r.id)}</span>`).join("");
+  $("outside-legend").innerHTML = flow.rows.map((r, k) => `<span><i class="ln${DEST_DASH(r.id) ? " dash" : ""}" style="${DEST_DASH(r.id) ? `border-top:2px dashed ${DEST_COLORS[k % DEST_COLORS.length]}` : `background:${DEST_COLORS[k % DEST_COLORS.length]}`}"></i>${esc(r.id)}</span>`).join("");
   $("outside-table").tBodies[0].innerHTML = flow.rows
     .map((r) => {
       const a = r.arrival;

@@ -458,3 +458,15 @@ main .grid3 > .card:first-child { border-left: 0; padding-left: 0; }
 .frow .fv b { color: var(--ink); }
 @media (max-width: 640px) { .frow { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
 .my-link { margin-left: 10px; font-size: 13px; font-weight: 700; color: var(--primary); text-underline-offset: 3px; }
+
+/* 결과 탭 구역 나눔 */
+.subnav { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 14px; }
+.subnav a { font-size: 13px; font-weight: 500; color: var(--primary); background: var(--chip); border-radius: 999px; padding: 6px 14px; text-decoration: none; }
+.subnav a:hover, .subnav a:focus-visible { background: var(--primary); color: #fff; }
+.band { margin: 44px 0 14px; padding-top: 22px; border-top: 2px solid var(--navy); scroll-margin-top: 16px; }
+.band h3 { font-size: 22px; margin: 0 0 4px; color: var(--navy); }
+.band p { margin: 0; color: var(--muted); font-size: 14px; }
+#hero { scroll-margin-top: 16px; }
+@media (max-width: 640px) { .subnav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .subnav a { flex: none; } .band { margin-top: 32px; } .band h3 { font-size: 19px; } }
+.ln.dash { height: 0; background: none; }
+.band + .card.plain, .band + .grid2 > .card.plain { border-top: 0; padding-top: 4px; }

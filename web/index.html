@@ -130,6 +130,7 @@
           <div><h2 id="result-head">계산 중입니다</h2><p class="sub" id="result-sub">&nbsp;</p><p class="truth-link" id="truth-link" hidden></p></div>
           <div class="cond-strip" id="cond-strip"></div>
         </div>
+        <nav class="subnav" aria-label="결과 안에서 이동"><a href="#hero">막히는 문</a><a href="#band-act">공연 당일 할 일</a><a href="#band-door">문마다 자세히</a><a href="#band-out">공연장 밖까지</a></nav>
         <div class="hero card" id="hero">
           <div class="hero-map">
             <div class="sc-tabs" id="sc-tabs" role="tablist" aria-label="상황 고르기"></div>
@@ -170,6 +171,7 @@
           </div>
         </div>
         <div class="kpi-row" id="kpis"></div>
+        <header class="band" id="band-act"><h3>공연 당일 할 일</h3><p>줄이 길어지는 곳에 안내 인력을 먼저 두고, 관객에게 보낼 안내 문구를 바로 가져갑니다.</p></header>
         <div class="grid2 gap16 actions">
           <div class="card plain">
             <h3>안내 인력을 먼저 둘 곳</h3>
@@ -182,6 +184,7 @@
             <button type="button" class="ghost sm" id="copy-notice">문구 복사</button> <a class="my-link" href="my.html">관객용 안내 화면</a>
           </div>
         </div>
+        <header class="band" id="band-door"><h3>문마다 자세히</h3><p>어느 문과 복도에 줄이 생기는지, 문마다 몇 명이 나가는지 봅니다.</p></header>
         <div class="grid2 gap16">
           <div class="card plain">
             <h3>병목 상위 5곳</h3>
@@ -199,9 +202,9 @@
           <div id="door-bars" class="bars"></div>
         </div>
 
-        <div class="card plain">
-          <h3>역·주차장까지</h3>
-          <p class="sub">외부 문을 나간 관객이 언제 어디에 몰리는지 보여 줍니다. 비율은 2025년 공연일 지하철 승차와 출차 기록에서, 도보 시간은 게이트마다 지도 경로로 잡았습니다. 표의 숫자를 바꾸면 바로 다시 계산합니다.</p>
+        <header class="band" id="band-out"><h3>공연장 밖까지</h3><p>문을 나선 관객이 언제 어느 역과 주차장에 몰리는지 봅니다.</p></header>
+        <div class="card plain flush">
+          <p class="sub">비율은 2025년 공연일 지하철 승차와 출차 기록에서, 도보 시간은 게이트마다 지도 경로로 잡았습니다. 표의 숫자를 바꾸면 바로 다시 계산합니다.</p>
           <div class="grid-outside">
             <table id="dest-inputs" class="tbl"><thead><tr><th rowspan="2">목적지</th><th rowspan="2">비율(%)</th><th colspan="3">게이트에서 도보(분)</th></tr><tr><th>2-1문</th><th>2-2문</th><th>2-3문</th></tr></thead><tbody></tbody></table>
             <figure>
