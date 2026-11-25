@@ -297,6 +297,10 @@ function currentScenario() {
   if (state.unsold.size) sc["제외_구역"] = [...state.unsold];
   if ($("audience").value !== "") sc["관객_수"] = Number($("audience").value);
   if (Number($("floor-n").value) > 0) sc["플로어_인원"] = Number($("floor-n").value);
+  if (sc["관객_수"] != null) {
+    const cap = soldPeople() + (sc["플로어_인원"] ?? 0);
+    if (sc["관객_수"] > cap) throw new Error(`전체 관객 수 ${num(sc["관객_수"])}명이 판매한 좌석과 플로어를 합한 ${num(cap)}명보다 많습니다. 판매 구역이나 플로어 관객 수를 확인하세요.`);
+  }
   const preset = state.params.scenarios[$("preset").value];
   // 불러온 공연 배치의 구역별 인원은 관객 수·플로어 인원을 그대로 둘 때만 이어서 씀
   if (preset?.["구역군_인원"] && preset["관객_수"] === sc["관객_수"] && (preset["플로어_인원"] ?? 0) === (sc["플로어_인원"] ?? 0)) {
@@ -338,6 +342,7 @@ const SC_TITLES = { S0: "기본 운영", S1: "서쪽 게이트 폐쇄", S2: "3�
 const SC_ORDER = Object.keys(SC_TITLES);
 const scTitle = (n) => SC_TITLES[n] ?? n;
 
+$("form").addEventListener("input", () => { $("error").textContent = ""; });
 $("form").addEventListener("submit", (e) => {
   e.preventDefault();
   $("error").textContent = "";
