@@ -453,3 +453,4 @@ main .grid3 > .card:first-child { border-left: 0; padding-left: 0; }
 .frow .fv { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted); }
 .frow .fv b { color: var(--ink); }
 @media (max-width: 640px) { .frow { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+.my-link { margin-left: 10px; font-size: 13px; font-weight: 700; color: var(--primary); text-underline-offset: 3px; }

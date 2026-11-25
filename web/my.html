@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>내 자리에서 나가는 길 · KSPO DOME</title>
+  <meta name="description" content="KSPO DOME 공연이 끝난 뒤, 내 좌석 구역에서 나갈 출구와 덜 기다리는 시간을 알려 드립니다.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+  <style>
+    :root { --navy: #1b2433; --primary: #4a6285; --line: #dde2e9; --soft: #f4f6f9; --ink: #1b2433; --muted: #5b6676; --ok: #3fa866; --mid: #e3ae18; --bad: #d64545; }
+    * { box-sizing: border-box; min-width: 0; }
+    body { margin: 0; font: 16px/1.6 "Noto Sans KR", system-ui, sans-serif; color: var(--ink); background: var(--soft); word-break: keep-all; }
+    main { max-width: 560px; margin: 0 auto; padding: 24px 18px 48px; }
+    h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; }
+    .lead { color: var(--muted); margin: 0 0 20px; font-size: 15px; }
+    label { display: block; font-weight: 700; font-size: 15px; margin-bottom: 6px; }
+    select { width: 100%; min-height: 52px; font: inherit; font-size: 17px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 22px 20px; margin-top: 16px; }
+    .card[hidden] { display: none; }
+    .gate { font-size: clamp(30px, 9vw, 40px); font-weight: 900; line-height: 1.15; margin: 2px 0 6px; letter-spacing: -0.02em; }
+    .why[hidden] { display: none; }
+    .why { display: inline-block; font-size: 13px; font-weight: 700; color: var(--primary); background: #e4eaf3; border-radius: 6px; padding: 2px 8px; }
+    .rows { display: grid; gap: 14px; margin-top: 18px; }
+    .row { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+    .row dt { color: var(--muted); font-size: 14px; }
+    .row dd { margin: 0; font-size: 16px; }
+    .row dd b { font-size: 18px; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+    .dot.ok { background: var(--ok); } .dot.mid { background: var(--mid); } .dot.bad { background: var(--bad); }
+    .fine { font-size: 13px; color: var(--muted); margin-top: 18px; }
+    .fine a { color: var(--primary); font-weight: 700; }
+    :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>공연이 끝나면, 내 자리에서 나가는 길</h1>
+  <p class="lead">KSPO DOME 좌석 구역을 고르면 나가실 출구와 덜 기다리는 시간을 알려 드립니다.</p>
+  <label for="sec">내 좌석 구역</label>
+  <select id="sec"><option value="">구역을 고르세요 (티켓에 적힌 구역 번호)</option></select>
+
+  <section class="card" id="out" hidden aria-live="polite">
+    <div id="gate" class="gate"></div>
+    <span id="why" class="why" hidden>혼잡을 나누려고 정한 출구예요</span>
+    <dl class="rows">
+      <div class="row"><dt>바로 나가면</dt><dd id="wait"></dd></div>
+      <div class="row"><dt>여유 있게</dt><dd id="calm"></dd></div>
+      <div class="row"><dt>역·주차장</dt><dd id="dest"></dd></div>
+    </dl>
+  </section>
+  <p class="fine">좌석이 모두 찬 공연을 기준으로 계산한 안내입니다. 공연 날에는 현장 안내 요원의 안내를 먼저 따라 주세요. 이 안내는 모든 관객이 구역마다 정해진 출구를 쓸 때 가장 잘 맞습니다. <a href="about.html">이 계산은 어떻게 하나요?</a></p>
+</main>
+<script type="module">
+import { parseCSV, readSeats, readLinks, mergeParams, simulate, OUT } from "./egress.js";
+const $ = (id) => document.getElementById(id);
+const GATE = { "G-2-1": "서쪽 2-1문", "G-2-2": "북쪽 2-2문", "G-2-3": "동쪽 2-3문" };
+const GATE_KEY = { "G-2-1": "2-1문", "G-2-2": "2-2문", "G-2-3": "2-3문" };
+const get = (p) => fetch(p).then((r) => { if (!r.ok) throw new Error(p); return r.text(); });
+
+const [seatsT, linksT, paramsT, outsideT] = await Promise.all(["data/real/seats.csv", "data/real/links.csv", "data/real/params.json", "data/outside.json"].map(get));
+const net = { zones: readSeats(parseCSV(seatsT)), links: readLinks(parseCSV(linksT)) };
+const params = mergeParams(JSON.parse(paramsT));
+const outside = JSON.parse(outsideT);
+const sc = params.scenarios.S4 ?? params.scenarios.S0;
+const res = simulate(net, params, sc);
+const assigned = sc["구역_게이트"] ?? {};
+
+// 구역(Z2-S05) → 가장 가까운 게이트 홀 (다른 게이트·외부 문을 거치지 않는 거리)
+const adj = new Map();
+for (const l of net.links) for (const [a, b] of [[l.a, l.b], [l.b, l.a]]) { if (!adj.has(a)) adj.set(a, []); adj.get(a).push([b, l.length_m]); }
+const halls = Object.keys(GATE);
+const distFrom = (hall) => {
+  const dist = new Map([[hall, 0]]); const done = new Set();
+  while (true) {
+    let node = null, best = Infinity;
+    for (const [n, d] of dist) if (!done.has(n) && d < best) { best = d; node = n; }
+    if (node === null) break;
+    done.add(node);
+    for (const [o, w] of adj.get(node) ?? []) {
+      if (o === OUT || (/^(E|G)-/.test(o) && o !== hall)) continue;
+      if (best + w < (dist.get(o) ?? Infinity)) dist.set(o, best + w);
+    }
+  }
+  return dist;
+};
+const dists = Object.fromEntries(halls.map((h) => [h, distFrom(h)]));
+const secOf = (z) => z.split("-").slice(0, 2).join("-");
+const secs = new Map();
+for (const [z, n] of Object.entries(net.zones)) {
+  if (!/^Z\d-S\d+$/.test(secOf(z))) continue;
+  const s = secs.get(secOf(z)) ?? { id: secOf(z), seats: 0, d: {} };
+  s.seats += n;
+  for (const h of halls) s.d[h] = Math.min(s.d[h] ?? Infinity, dists[h].get(z) ?? Infinity);
+  secs.set(s.id, s);
+}
+const gateOf = (s) => assigned[s.id] ?? halls.reduce((a, b) => (s.d[b] < s.d[a] ? b : a));
+
+// 게이트별 분당 줄(게이트 홀로 들어가는 복도 + 홀→방풍실 + 방풍실→밖)
+const gateQueue = {};
+for (const t of res.timeline) {
+  const [a, b] = t.선.split("→");
+  const g = halls.find((h) => b === h || a === h) ?? (b === OUT ? Object.entries(outside["문_게이트"]).find(([d]) => d === a)?.[1] : null);
+  const hall = typeof g === "string" && g.startsWith("G-") ? g : halls.find((h) => GATE_KEY[h] === g);
+  if (!hall) continue;
+  (gateQueue[hall] ??= [])[t.분] = ((gateQueue[hall]?.[t.분]) ?? 0) + t.대기_인원;
+}
+const flow = {}; // 게이트 홀의 초당 통과 인원(외부 문 3곳 합)
+for (const l of net.links) if (l.b === OUT || l.a === OUT) {
+  const door = l.a === OUT ? l.b : l.a;
+  const hall = halls.find((h) => GATE_KEY[h] === outside["문_게이트"][door]);
+  if (hall) flow[hall] = (flow[hall] ?? 0) + params.specific_flow[l.kind] * Math.max(l.width_m - 2 * params.boundary_m, 0);
+}
+
+const opts = [...secs.values()].sort((a, b) => Number(a.id.slice(4)) - Number(b.id.slice(4)));
+$("sec").innerHTML += ["2", "3"].map((f) => `<optgroup label="${f}층">${opts.filter((s) => s.id[1] === f).map((s) => `<option value="${s.id}">${Number(s.id.slice(4))}구역</option>`).join("")}</optgroup>`).join("");
+
+const show = (id) => {
+  const s = secs.get(id);
+  if (!s) { $("out").hidden = true; return; }
+  const hall = gateOf(s);
+  const q = gateQueue[hall] ?? [];
+  const peak = Math.max(0, ...q.filter(Number.isFinite));
+  const peakMin = q.indexOf(peak);
+  const waitS = flow[hall] ? peak / flow[hall] : 0;
+  const level = waitS < 30 ? "ok" : waitS < 120 ? "mid" : "bad";
+  let calmAt = 0;
+  for (let m = q.length - 1; m >= 0; m--) if ((q[m] ?? 0) >= 30) { calmAt = m + 1; break; }
+  $("gate").textContent = `${GATE[hall]}으로 나가세요`;
+  $("why").hidden = !assigned[id];
+  const waitTxt = waitS >= 60 ? `${Math.round(waitS / 60)}분` : `${Math.max(10, Math.round(waitS / 10) * 10)}초`;
+  $("wait").innerHTML = waitS < 15
+    ? `<span class="dot ok"></span>거의 기다리지 않아요`
+    : `<span class="dot ${level}"></span>출구 앞에서 <b>최대 ${waitTxt}</b> 정도 기다려요 (종료 후 ${peakMin}분 무렵이 가장 붐빔)`;
+  // 줄이 1분 넘게 기다릴 만큼 길 때만 늦게 일어나기를 권합니다
+  $("calm").innerHTML = waitS < 60
+    ? "줄이 금방 줄어요. 바로 나가셔도 괜찮아요"
+    : `공연이 끝나고 <b>${calmAt}분</b>쯤 뒤에 일어나시면 줄이 거의 없어요`;
+  const key = GATE_KEY[hall];
+  const st = outside.destinations.find((d) => d.id.startsWith("올림픽공원역"));
+  const pk = outside.destinations.find((d) => d.종류 === "차량");
+  $("dest").innerHTML = `올림픽공원역까지 걸어서 약 <b>${st["도보_분_게이트"][key]}분</b>${pk ? ` · 주차장까지 약 ${pk["도보_분_게이트"][key]}분` : ""}`;
+  $("out").hidden = false;
+  try { history.replaceState(null, "", `#${id}`); } catch {}
+};
+$("sec").addEventListener("change", (e) => show(e.target.value));
+const start = decodeURIComponent(location.hash.slice(1));
+if (secs.has(start)) { $("sec").value = start; show(start); }
+</script>
+</body>
+</html>
