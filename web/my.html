@@ -42,6 +42,15 @@
     .chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
     .chip.ok { background: #e3f4ea; color: #2f8a52; } .chip.mid { background: #fbf1d3; color: #9a7409; } .chip.bad { background: #fbe3e3; color: var(--bad); }
     .chip span { color: var(--ink); }
+    header .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+    header .top small { margin: 0; }
+    .lang { font: inherit; font-size: 13px; font-weight: 700; color: #fff; background: transparent; border: 1px solid #4a6285; border-radius: 999px; padding: 6px 14px; min-height: 36px; cursor: pointer; }
+    .lang:hover { background: #4a6285; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+    .stats div { background: var(--soft); border-radius: 12px; padding: 14px 12px; text-align: center; }
+    .stats span { display: block; font-size: 13px; color: var(--muted); }
+    .stats b { display: block; font-size: clamp(26px, 8vw, 34px); font-weight: 900; letter-spacing: -0.02em; line-height: 1.2; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .stats b.ok { color: #2f8a52; } .stats b.mid { color: #9a7409; } .stats b.bad { color: var(--bad); }
     .fine { font-size: 13px; color: var(--muted); margin-top: 18px; }
     .fine a { color: var(--primary); font-weight: 700; }
     :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
@@ -49,38 +58,77 @@
 </head>
 <body>
 <header><div class="in">
-  <small>KSPO DOME · 공연 후 퇴장 안내</small>
-  <h1>공연이 끝나면,<br>내 자리에서 나가는 길</h1>
+  <div class="top"><small data-i="kicker">KSPO DOME · 공연 후 퇴장 안내</small><button type="button" id="lang" class="lang" aria-label="Switch to English">EN</button></div>
+  <h1 data-i="title">공연이 끝나면,<br>내 자리에서 나가는 길</h1>
 </div></header>
 <main>
-  <p class="lead">KSPO DOME 좌석 구역을 고르면 나가실 출구와 덜 기다리는 시간을 알려 드립니다.</p>
-  <label for="sec">내 좌석 구역</label>
+  <p class="lead" data-i="lead">KSPO DOME 좌석 구역을 고르면 나가실 출구와 덜 기다리는 시간을 알려 드립니다.</p>
+  <label for="sec" data-i="secLabel">내 좌석 구역</label>
   <select id="sec"><option value="">구역을 고르세요 (티켓에 적힌 구역 번호)</option></select>
 
   <section class="card" id="out" hidden aria-live="polite">
     <svg class="ring" viewBox="0 0 240 240" role="img" aria-label="공연장 출구 위치">
       <circle cx="120" cy="120" r="92" fill="#f4f6f9" stroke="#dde2e9" stroke-width="18"/>
       <circle cx="120" cy="120" r="54" fill="#fff" stroke="#dde2e9" stroke-width="2"/>
-      <rect x="96" y="104" width="48" height="32" rx="4" fill="#e4eaf3"/><text class="stage" x="120" y="124">무대</text>
+      <rect x="96" y="104" width="48" height="32" rx="4" fill="#e4eaf3"/><text class="stage" x="120" y="124" data-i="stage">무대</text>
       <circle class="g" data-g="G-2-2" cx="120" cy="22" r="9"/><text data-g="G-2-2" x="120" y="60">2-2문</text>
       <circle class="g" data-g="G-2-1" cx="22" cy="120" r="9"/><text data-g="G-2-1" x="26" y="160">2-1문</text>
       <circle class="g" data-g="G-2-3" cx="218" cy="120" r="9"/><text data-g="G-2-3" x="214" y="160">2-3문</text>
     </svg>
-    <div class="lbl">나가실 출구</div>
+    <div class="lbl" data-i="exitLabel">나가실 출구</div>
     <div id="gate" class="gate"></div>
-    <span id="why" class="why" hidden>혼잡을 나누려고 정한 출구예요</span>
+    <span id="why" class="why" hidden data-i="why">혼잡을 나누려고 정한 출구예요</span>
+    <div class="stats">
+      <div><span data-i="statWait">출구 앞 대기</span><b id="st-wait"></b></div>
+      <div><span data-i="statWalk">올림픽공원역까지</span><b id="st-walk"></b></div>
+    </div>
     <dl class="rows">
-      <div class="row"><dt>바로 나가면</dt><dd id="wait"></dd></div>
-      <div class="row"><dt>여유 있게</dt><dd id="calm"></dd></div>
-      <div class="row"><dt>역·주차장</dt><dd id="dest"></dd></div>
+      <div class="row"><dt data-i="rowWait">바로 나가면</dt><dd id="wait"></dd></div>
+      <div class="row"><dt data-i="rowCalm">여유 있게</dt><dd id="calm"></dd></div>
+      <div class="row"><dt data-i="rowDest">역·주차장</dt><dd id="dest"></dd></div>
     </dl>
   </section>
-  <p class="fine">좌석이 모두 찬 공연을 기준으로 계산한 안내입니다. 공연 날에는 현장 안내 요원의 안내를 먼저 따라 주세요. 이 안내는 모든 관객이 구역마다 정해진 출구를 쓸 때 가장 잘 맞습니다. <a href="about.html">이 계산은 어떻게 하나요?</a></p>
+  <p class="fine"><span data-i="fine">좌석이 모두 찬 공연을 기준으로 계산한 안내입니다. 공연 날에는 현장 안내 요원의 안내를 먼저 따라 주세요. 이 안내는 모든 관객이 구역마다 정해진 출구를 쓸 때 가장 잘 맞습니다.</span> <a href="about.html" data-i="how">이 계산은 어떻게 하나요?</a></p>
 </main>
 <script type="module">
 import { parseCSV, readSeats, readLinks, mergeParams, simulate, OUT } from "./egress.js";
 const $ = (id) => document.getElementById(id);
-const GATE = { "G-2-1": "서쪽 2-1문", "G-2-2": "북쪽 2-2문", "G-2-3": "동쪽 2-3문" };
+const T = {
+  ko: {
+    kicker: "KSPO DOME · 공연 후 퇴장 안내", title: "공연이 끝나면,<br>내 자리에서 나가는 길",
+    lead: "KSPO DOME 좌석 구역을 고르면 나가실 출구와 덜 기다리는 시간을 알려 드립니다.", secLabel: "내 좌석 구역",
+    pick: "구역을 고르세요 (티켓에 적힌 구역 번호)", floor: (f) => `${f}층`, sec: (n) => `${n}구역`, stage: "무대",
+    exitLabel: "나가실 출구", why: "혼잡을 나누려고 정한 출구예요", statWait: "출구 앞 대기", statWalk: "올림픽공원역까지 도보",
+    rowWait: "바로 나가면", rowCalm: "여유 있게", rowDest: "역·주차장",
+    gate: { "G-2-1": "서쪽 2-1문", "G-2-2": "북쪽 2-2문", "G-2-3": "동쪽 2-3문" },
+    level: { ok: "원활 · 30초 미만", mid: "주의 · 30초~2분", bad: "혼잡 · 2분 이상" },
+    none: "거의 없음", min: (n) => `${n}분`, sec_: (n) => `${n}초`, walk: (n) => `걸어서 ${n}분`,
+    waitNone: "거의 기다리지 않아요", waitSome: (w, m) => `출구 앞에서 <b>최대 ${w}</b> 정도 기다려요. 종료 후 ${m}분 무렵이 가장 붐벼요`,
+    calmNow: "줄이 금방 줄어요. 바로 나가셔도 괜찮아요", calmLater: (m) => `공연이 끝나고 <b>${m}분</b>쯤 뒤에 일어나시면 줄이 거의 없어요`,
+    dest: (st, pk) => `올림픽공원역까지 걸어서 약 <b>${st}분</b>${pk != null ? ` · 주차장까지 약 ${pk}분` : ""}`,
+    fine: "좌석이 모두 찬 공연을 기준으로 계산한 안내입니다. 공연 날에는 현장 안내 요원의 안내를 먼저 따라 주세요. 이 안내는 모든 관객이 구역마다 정해진 출구를 쓸 때 가장 잘 맞습니다.",
+    how: "이 계산은 어떻게 하나요?", ring: "공연장 출구 위치", switchTo: "EN", switchLabel: "Switch to English",
+  },
+  en: {
+    kicker: "KSPO DOME · After-show exit guide", title: "After the show,<br>your way out from your seat",
+    lead: "Pick your seating section at KSPO DOME to see which exit to use and when the lines are shorter.", secLabel: "My seating section",
+    pick: "Choose a section (the number on your ticket)", floor: (f) => `Level ${f}`, sec: (n) => `Section ${n}`, stage: "Stage",
+    exitLabel: "Your exit", why: "Assigned to spread out the crowd", statWait: "Wait at the exit", statWalk: "Walk to the station",
+    rowWait: "Leaving now", rowCalm: "No rush", rowDest: "Subway · parking",
+    gate: { "G-2-1": "West Gate 2-1", "G-2-2": "North Gate 2-2", "G-2-3": "East Gate 2-3" },
+    level: { ok: "Smooth · under 30 s", mid: "Busy · 30 s–2 min", bad: "Crowded · over 2 min" },
+    none: "Almost none", min: (n) => `${n} min`, sec_: (n) => `${n} s`, walk: (n) => `${n} min walk`,
+    waitNone: "You will hardly wait", waitSome: (w, m) => `Expect to wait up to <b>${w}</b> at the exit. Busiest about ${m} min after the show`,
+    calmNow: "The line clears quickly. Leaving right away is fine", calmLater: (m) => `Stand up about <b>${m} min</b> after the show and the line will be almost gone`,
+    dest: (st, pk) => `About <b>${st} min</b> on foot to Olympic Park Station${pk != null ? ` · about ${pk} min to the parking lot` : ""}`,
+    fine: "Based on a sold-out show. On the day, follow the on-site staff first. This guide works best when everyone uses the exit assigned to their section.",
+    how: "How is this calculated?", ring: "Exit locations in the arena", switchTo: "한국어", switchLabel: "한국어로 보기",
+  },
+};
+let lang = (() => { try { return localStorage.getItem("my-lang") || (navigator.language?.startsWith("ko") ? "ko" : "en"); } catch { return "ko"; } })();
+if (!T[lang]) lang = "ko";
+const L = () => T[lang];
+const GATE = new Proxy({}, { get: (_, k) => L().gate[k] });
 const GATE_KEY = { "G-2-1": "2-1문", "G-2-2": "2-2문", "G-2-3": "2-3문" };
 const get = (p) => fetch(p).then((r) => { if (!r.ok) throw new Error(p); return r.text(); });
 
@@ -95,7 +143,7 @@ const assigned = sc["구역_게이트"] ?? {};
 // 구역(Z2-S05) → 가장 가까운 게이트 홀 (다른 게이트·외부 문을 거치지 않는 거리)
 const adj = new Map();
 for (const l of net.links) for (const [a, b] of [[l.a, l.b], [l.b, l.a]]) { if (!adj.has(a)) adj.set(a, []); adj.get(a).push([b, l.length_m]); }
-const halls = Object.keys(GATE);
+const halls = Object.keys(T.ko.gate);
 const distFrom = (hall) => {
   const dist = new Map([[hall, 0]]); const done = new Set();
   while (true) {
@@ -139,7 +187,20 @@ for (const l of net.links) if (l.b === OUT || l.a === OUT) {
 }
 
 const opts = [...secs.values()].sort((a, b) => Number(a.id.slice(4)) - Number(b.id.slice(4)));
-$("sec").innerHTML += ["2", "3"].map((f) => `<optgroup label="${f}층">${opts.filter((s) => s.id[1] === f).map((s) => `<option value="${s.id}">${Number(s.id.slice(4))}구역</option>`).join("")}</optgroup>`).join("");
+const fillOptions = () => {
+  const cur = $("sec").value;
+  $("sec").innerHTML = `<option value="">${L().pick}</option>` + ["2", "3"].map((f) => `<optgroup label="${L().floor(f)}">${opts.filter((s) => s.id[1] === f).map((s) => `<option value="${s.id}">${L().sec(Number(s.id.slice(4)))}</option>`).join("")}</optgroup>`).join("");
+  $("sec").value = cur;
+};
+const applyLang = () => {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i]").forEach((n) => { n.innerHTML = L()[n.dataset.i]; });
+  document.querySelector(".ring").setAttribute("aria-label", L().ring);
+  document.querySelectorAll(".ring text[data-g]").forEach((n) => { n.textContent = lang === "ko" ? GATE_KEY[n.dataset.g] : `Gate ${GATE_KEY[n.dataset.g].replace("문", "")}`; });
+  $("lang").textContent = L().switchTo; $("lang").setAttribute("aria-label", L().switchLabel);
+  fillOptions();
+  if ($("sec").value) show($("sec").value);
+};
 
 const show = (id) => {
   const s = secs.get(id);
@@ -155,23 +216,27 @@ const show = (id) => {
   $("gate").textContent = GATE[hall];
   document.querySelectorAll(".ring [data-g]").forEach((n) => { const on = n.dataset.g === hall; n.classList.toggle("on", on); if (n.tagName === "circle") n.setAttribute("r", on ? 14 : 9); });
   $("why").hidden = !assigned[id];
-  const waitTxt = waitS >= 60 ? `${Math.round(waitS / 60)}분` : `${Math.max(10, Math.round(waitS / 10) * 10)}초`;
-  $("wait").innerHTML = waitS < 15
-    ? `<span class="chip ok"><span>원활 · 30초 미만</span></span><br>거의 기다리지 않아요`
-    : `<span class="chip ${level}"><span>${{ ok: "원활 · 30초 미만", mid: "주의 · 30초~2분", bad: "혼잡 · 2분 이상" }[level]}</span></span><br>출구 앞에서 <b>최대 ${waitTxt}</b> 정도 기다려요. 종료 후 ${peakMin}분 무렵이 가장 붐벼요`;
+  const t = L();
+  const waitTxt = waitS >= 60 ? t.min(Math.round(waitS / 60)) : t.sec_(Math.max(10, Math.round(waitS / 10) * 10));
+  const lv = waitS < 15 ? "ok" : level;
+  $("wait").innerHTML = `<span class="chip ${lv}"><span>${t.level[lv]}</span></span><br>` + (waitS < 15 ? t.waitNone : t.waitSome(waitTxt, peakMin));
   // 줄이 1분 넘게 기다릴 만큼 길 때만 늦게 일어나기를 권합니다
-  $("calm").innerHTML = waitS < 60
-    ? "줄이 금방 줄어요. 바로 나가셔도 괜찮아요"
-    : `공연이 끝나고 <b>${calmAt}분</b>쯤 뒤에 일어나시면 줄이 거의 없어요`;
+  $("calm").innerHTML = waitS < 60 ? t.calmNow : t.calmLater(calmAt);
   const key = GATE_KEY[hall];
   const st = outside.destinations.find((d) => d.id.startsWith("올림픽공원역"));
   const pk = outside.destinations.find((d) => d.종류 === "차량");
-  $("dest").innerHTML = `올림픽공원역까지 걸어서 약 <b>${st["도보_분_게이트"][key]}분</b>${pk ? ` · 주차장까지 약 ${pk["도보_분_게이트"][key]}분` : ""}`;
+  const stMin = st["도보_분_게이트"][key];
+  $("dest").innerHTML = t.dest(stMin, pk ? pk["도보_분_게이트"][key] : null);
+  $("st-wait").textContent = waitS < 15 ? t.none : waitTxt;
+  $("st-wait").className = lv;
+  $("st-walk").textContent = t.min(stMin);
   $("out").hidden = false;
   try { history.replaceState(null, "", `#${id}`); } catch {}
 };
 $("sec").addEventListener("change", (e) => show(e.target.value));
+$("lang").addEventListener("click", () => { lang = lang === "ko" ? "en" : "ko"; try { localStorage.setItem("my-lang", lang); } catch {} applyLang(); });
 addEventListener("hashchange", () => { const h = decodeURIComponent(location.hash.slice(1)); if (secs.has(h)) { $("sec").value = h; show(h); } });
+applyLang();
 const start = decodeURIComponent(location.hash.slice(1));
 if (secs.has(start)) { $("sec").value = start; show(start); }
 </script>
