@@ -7,6 +7,7 @@ async def main():
         pg = await b.new_page(viewport={"width":1440,"height":900}, device_scale_factor=2)
         await pg.goto("http://localhost:8765/index.html")
         await pg.wait_for_function("document.getElementById('v3-status').hidden===true", timeout=180000)
+        await pg.add_style_tag(content=".subnav{display:none!important}")  # 캡처 위치를 예전과 같게
         await pg.wait_for_timeout(6000)
         await pg.screenshot(path=O+"hero3d.png", clip={"x":32,"y":150,"width":1376,"height":750})
         # 평면도 재생 중간

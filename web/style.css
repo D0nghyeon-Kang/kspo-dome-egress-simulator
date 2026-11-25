@@ -1,6 +1,6 @@
-/* 정희원 와이어프레임(Figma 'KSPO DOME 퇴장 안전 시뮬레이터 - 와이어프레임') 변수값 그대로. */
+/* 팀 와이어프레임(Figma 'KSPO DOME 퇴장 안전 시뮬레이터 - 와이어프레임') 변수값 그대로. */
 :root {
-  --navy: #1b2433; --bg: #f4f6f9; --card: #ffffff; --line: #dde2e9; --ink: #2b3038; --muted: #6b7482; --soft: #f4f6f9;
+  --navy: #1b2433; --bg: #f4f6f9; --card: #ffffff; --line: #dde2e9; --ink: #2b3038; --muted: #5b6676; --soft: #f4f6f9;
   --primary: #4a6285; --primary-ink: #ffffff; --accent: #4a6285; --chip: #e4eaf3; --chip-line: #4a6285;
   --ok: #3fa866; --mid: #e3ae18; --bad: #d64545; --shut: #b8bfca; --shut-bg: #eceff3;
   --r: 12px;
@@ -52,7 +52,8 @@ input[type=number], select { font: inherit; padding: 7px 10px; border: 1px solid
 input[type=number] { width: 72px; }
 .inline input { width: 56px; text-align: center; }
 .row-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--soft); border-radius: 8px; padding: 12px; margin-top: 8px; }
-.row-box input { width: 150px; }
+.row-box input { width: 100%; }
+.row-box .mini { flex: 1; display: grid; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 500; }
 .pill { display: inline-block; padding: 6px 14px; border-radius: 6px; background: var(--chip); border: 1px solid var(--chip-line); color: var(--primary); font-size: 13px; font-weight: 500; }
 .pill.muted { color: var(--muted); background: var(--shut-bg); border-color: var(--shut); }
 
@@ -172,7 +173,7 @@ figcaption { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
 .ab.on { background: var(--primary); border-color: var(--primary); color: #fff; }
 tr.picked td { background: #f6f8fc; }
 .tag { font-size: 11px; background: var(--ink); color: #fff; border-radius: 4px; padding: 1px 6px; margin-left: 4px; }
-.worse { color: var(--bad); } .better { color: var(--ok); }
+.worse { color: #b33232; } .better { color: #2a7d4a; }
 .letter { font-style: normal; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 12px; }
 .mini-plan { max-height: 240px; margin: 6px 0 10px; }
 .diff-row { padding: 12px 0; border-bottom: 1px solid var(--line); }
@@ -191,11 +192,11 @@ tr.picked td { background: #f6f8fc; }
 .a4 .kpis4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
 .a4 .cell b { font-size: 20px; }
 .a4 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.a4 h4 { font-size: 12.5px; margin: 12px 0 6px; }
+.a4 h4, .a4 h2.a4h { font-size: 12.5px; margin: 12px 0 6px; }
 .a4 .tbl td, .a4 .tbl th { padding: 6px 8px; font-size: 11px; }
 .a4 .kv th { width: 110px; background: var(--soft); color: var(--ink); font-weight: 600; }
 .a4 .fine { color: var(--muted); font-size: 10px; margin-top: 10px; }
-.a4 .page-foot { position: absolute; left: 14mm; right: 14mm; bottom: 8mm; display: flex; justify-content: space-between; color: #9aa1ad; font-size: 10px; margin: 0; }
+.a4 .page-foot { position: absolute; left: 14mm; right: 14mm; bottom: 8mm; display: flex; justify-content: space-between; color: #5b6676; font-size: 10px; margin: 0; }
 
 footer { color: var(--muted); font-size: 12px; padding: 12px 32px 24px; }
 
@@ -251,10 +252,13 @@ button:focus:not(:focus-visible) { outline: none; }
 .steps { overflow-x: auto; scrollbar-width: none; }
 .steps button { white-space: nowrap; flex: none; }
 @media (max-width: 640px) {
-  .topbar { height: auto; padding: 14px 16px; flex-wrap: wrap; gap: 6px; }
-  .topbar h1 { font-size: 16px; }
-  .steps { padding: 0 8px; }
-  .steps button { padding: 14px 12px 12px; font-size: 13px; }
+  .topbar { height: auto; padding: 14px 16px; gap: 10px; }
+  .topbar h1 { font-size: 16px; flex: 1; }
+  .topbar .badge, .hide-sm { display: none; }
+  .about-link { margin-left: 0; flex: none; }
+  .steps { padding: 0 4px; gap: 0; }
+  .steps button { padding: 14px 6px 12px; gap: 4px; font-size: 13px; }
+  .steps button i { width: 20px; height: 20px; font-size: 11px; }
   .steps button.active { font-size: 14px; }
   main { padding: 20px 16px 8px; }
   footer { padding: 12px 16px 24px; }
@@ -385,9 +389,9 @@ main .grid3 > .card:first-child { border-left: 0; padding-left: 0; }
 .view3d canvas:active { cursor: grabbing; }
 .view3d .labels { position: absolute; inset: 0; pointer-events: none; }
 .tag3d { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 5px; background: #fff; color: var(--navy); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
-.tag3d.ok { background: var(--ok); color: #fff; border-color: var(--ok); }
-.tag3d.mid { background: var(--mid); color: #fff; border-color: var(--mid); }
-.tag3d.bad { background: var(--bad); color: #fff; border-color: var(--bad); }
+.tag3d.ok { background: #2a7d4a; color: #fff; border-color: #2a7d4a; }
+.tag3d.mid { background: var(--mid); color: var(--navy); border-color: var(--mid); }
+.tag3d.bad { background: #c0392b; color: #fff; border-color: #c0392b; }
 .tag3d.shut { background: var(--shut-bg); color: var(--muted); }
 .tag3d.sel { outline: 2px solid var(--navy); }
 .v3-status { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--muted); font-size: 14px; }
@@ -509,3 +513,38 @@ main .grid3 > .card:first-child { border-left: 0; padding-left: 0; }
 /* 예매처 좌석도와 같은 방향(무대가 위)으로 보이게 평면도를 180도 돌린다. 글자는 다시 바로 세운다 */
 #plan, #door-map { transform: rotate(180deg); }
 #plan text, #door-map text { transform-box: fill-box; transform-origin: center; transform: rotate(180deg); }
+
+.follow-rows { display: grid; gap: 8px; margin-top: 8px; }
+.frow { display: grid; grid-template-columns: 8.5em minmax(0, 1fr) 21em; gap: 12px; align-items: center; font-size: 14px; }
+.ftrack { height: 14px; background: var(--soft, #f4f6f9); border-radius: 4px; overflow: hidden; }
+.ftrack i { display: block; height: 100%; border-radius: 4px; background: var(--mid); }
+.ftrack i.ok { background: var(--ok); } .ftrack i.bad { background: var(--bad); }
+.frow .fv { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted); }
+.frow .fv b { color: var(--ink); }
+@media (max-width: 640px) { .frow { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+.my-link { margin-left: 10px; font-size: 13px; font-weight: 700; color: var(--primary); text-underline-offset: 3px; }
+
+/* 결과 탭 구역 나눔 */
+.subnav { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 14px; }
+.subnav a { font-size: 13px; font-weight: 500; color: var(--primary); background: var(--chip); border-radius: 999px; padding: 6px 14px; text-decoration: none; }
+.subnav a:hover, .subnav a:focus-visible { background: var(--primary); color: #fff; }
+.band { margin: 44px 0 14px; padding-top: 22px; border-top: 2px solid var(--navy); scroll-margin-top: 16px; }
+.band h3 { font-size: 22px; margin: 0 0 4px; color: var(--navy); }
+.band p { margin: 0; color: var(--muted); font-size: 14px; }
+#hero { scroll-margin-top: 16px; }
+@media (max-width: 640px) { .subnav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .subnav a { flex: none; } .band { margin-top: 32px; } .band h3 { font-size: 19px; } }
+.ln.dash { height: 0; background: none; }
+.band + .card.plain, .band + .grid2 > .card.plain { border-top: 0; padding-top: 4px; }
+.band.first { margin-top: 8px; border-top: 0; padding-top: 0; }
+.band + .card { margin-top: 0; }
+
+/* 층별 출발 시간대 막대 */
+.depart { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.dep-row { display: grid; grid-template-columns: 2.5em minmax(0, 1fr); align-items: center; gap: 8px; margin: 6px 0; font-size: 13px; color: var(--muted); }
+.dep-track { position: relative; height: 14px; background: var(--soft); border-radius: 7px; }
+.dep-track i { position: absolute; top: 0; bottom: 0; border-radius: 7px; background: var(--primary); transition: left .2s, width .2s; }
+#dep3 { background: var(--chart, #3f7fbf); }
+.dep-axis { position: relative; height: 16px; margin-left: calc(2.5em + 8px); font-size: 11px; color: var(--muted); }
+.dep-axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.dep-axis span:first-child { transform: none; } .dep-axis span:last-child { transform: translateX(-100%); }
+@media (prefers-reduced-motion: reduce) { .dep-track i { transition: none; } }

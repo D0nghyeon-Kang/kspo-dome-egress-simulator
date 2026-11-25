@@ -168,6 +168,22 @@ class BehaviourTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             egress.simulate(net, P, {"닫는_문": ["E-1"]})
 
+    def test_zone_gate_assignment(self):
+        """구역_게이트: 배정된 구역은 가까운 게이트가 아니어도 배정 게이트로만 나감. 따름 비율 0이면 배정 없음과 같음."""
+        # Z는 G-1까지 10m, G-2까지 50m. 배정 없으면 모두 G-1 쪽 문(E-1)으로.
+        links = [Link("Z", "G-1", 10, 4, "평지"), Link("Z", "G-2", 50, 4, "평지"),
+                 Link("G-1", "E-1", 1, 2.35, "평지"), Link("E-1", "OUT", 1, 2.35, "문"),
+                 Link("G-2", "E-2", 1, 2.35, "평지"), Link("E-2", "OUT", 1, 2.35, "문")]
+        net = Network({"Z": 300}, links)
+        free = egress.simulate(net, P, SAME_TIME)
+        self.assertAlmostEqual(free.door_counts.get("E-1", 0), 300, delta=1e-6)
+        moved = egress.simulate(net, P, {**SAME_TIME, "구역_게이트": {"Z": "G-2"}})
+        self.assertAlmostEqual(moved.door_counts.get("E-2", 0), 300, delta=1e-6)
+        half = egress.simulate(net, P, {**SAME_TIME, "구역_게이트": {"Z": "G-2"}, "배정_따름_비율": 0.5})
+        self.assertAlmostEqual(half.door_counts.get("E-1", 0), 150, delta=1e-6)
+        none = egress.simulate(net, P, {**SAME_TIME, "구역_게이트": {"Z": "G-2"}, "배정_따름_비율": 0.0})
+        self.assertAlmostEqual(none.finish_s, free.finish_s)
+
 
 if __name__ == "__main__":
     unittest.main()

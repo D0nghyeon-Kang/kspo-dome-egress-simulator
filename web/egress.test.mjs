@@ -28,9 +28,12 @@ for (const [name, scenario] of Object.entries(params.scenarios)) {
       console.log(`✗ ${name} ${field}: JS ${js[field]} / Python ${py[field]}`);
     }
   }
+  // 문별 인원은 정수로 반올림한 값이라, 소수점 끝자리 차이로 .5 경계에서 1명 갈릴 수 있음: 1명까지 허용
   const jd = JSON.stringify(js["외부_문별_인원"]);
   const pd = JSON.stringify(py["외부_문별_인원"]);
-  if (jd !== pd) {
+  const jk = Object.keys(js["외부_문별_인원"]), pk = Object.keys(py["외부_문별_인원"]);
+  const same = jk.join() === pk.join() && jk.every((k) => Math.abs(js["외부_문별_인원"][k] - py["외부_문별_인원"][k]) <= 1);
+  if (!same) {
     failed++;
     console.log(`✗ ${name} 외부 문별 인원 다름\n  JS ${jd}\n  PY ${pd}`);
   }
@@ -226,15 +229,16 @@ for (const [column, profile] of [[2,"uniform"],[3,"centered"]]) {
     assert.equal(crowd.count, 0);
   }
   // 사람 입자는 계산 모델의 경로를 따른다: 문별로 나간 입자 비율이 모델의 문별 인원 비율과 같고, 길을 잃는 입자가 없다.
-  // 1층 문을 모두 닫은 경우(로이킴 배치 그대로)와 1-2·1-3문을 연 경우(2·3층 관객 일부가 계단실로 1층에 내려감)를 모두 본다
-  for (const shut of [sc["닫는_문"], ["E-10", "E-11", "E-12"]]) {
-    const scenario = { ...sc, 닫는_문: shut }, run = simulate(royNet, royParams, scenario);
+  // 1층 문을 모두 닫은 경우(로이킴 배치 그대로), 1-2·1-3문을 연 경우(2·3층 관객 일부가 계단실로 1층에 내려감),
+  // 구역별 출구 배정(S4: 배정된 구역은 가까운 게이트가 아니라 배정 게이트로 감)을 모두 본다
+  for (const scenario of [sc, { ...sc, 닫는_문: ["E-10", "E-11", "E-12"] }, royParams.scenarios.S4]) {
+    const shut = scenario["닫는_문"], run = simulate(royNet, royParams, scenario);
     const runKeys = Object.keys(run.linkPassByStep);
     const total = (series) => Object.values(series).reduce((sum, v) => sum + v, 0);
-    const sources = [...sourceRates(flowPaths(plan, { nodes, floor: sc["플로어"] }, runKeys), Object.fromEntries(runKeys.map((k) => [k, total(run.linkPassByStep[k])]))).values()];
+    const sources = [...sourceRates(flowPaths(plan, { nodes, floor: scenario["플로어"] ?? {} }, runKeys), Object.fromEntries(runKeys.map((k) => [k, total(run.linkPassByStep[k])]))).values()];
     assert.ok(sources.every((s) => s.outs.length), "출발 구역마다 처음 가는 점이 있어야 함");
-    const space = makeSpace(plan, nodes, { closed: new Set(shut), floorExits: sc["플로어_출구"] });
-    const crowd = makeCrowd(space, 6000, run.routes);
+    const space = makeSpace(plan, nodes, { closed: new Set(shut), floorExits: scenario["플로어_출구"] ?? null });
+    const crowd = makeCrowd(space, 6000, run.routes, { routesBy: run.routesBy, zoneGate: run.zoneGate });
     for (let i = 0; i < 700; i++) crowd.step(sources, .05);
     for (let i = 0; i < 8000 && crowd.count; i++) crowd.step([], .05);
     const out = Object.values(crowd.outBy).reduce((sum, n) => sum + n, 0);
@@ -243,7 +247,7 @@ for (const [column, profile] of [[2,"uniform"],[3,"centered"]]) {
     assert.equal(out, crowd.made, "문에 닿지 못하고 사라진 입자가 있음");
     for (const door of new Set([...Object.keys(run.doorCounts), ...Object.keys(crowd.outBy)])) {
       const model = (run.doorCounts[door] ?? 0) / run.total, seen = (crowd.outBy[door] ?? 0) / out;
-      assert.ok(Math.abs(model - seen) < .025, `${door}: 모델 ${(100 * model).toFixed(1)}% / 입자 ${(100 * seen).toFixed(1)}% (닫은 문 ${shut.length}곳)`);
+      assert.ok(Math.abs(model - seen) < .025, `${door}: 모델 ${(100 * model).toFixed(1)}% / 입자 ${(100 * seen).toFixed(1)}% (${scenario["설명"]?.slice(0, 12)}, 닫은 문 ${shut.length}곳)`);
     }
   }
   // 혼잡 표시: 계산 모델에서 줄이 선 선의 들머리에 원을 놓고, 같은 자리의 줄은 합치며, 몇 명 안 되는 줄은 빼고, 많을수록 크게

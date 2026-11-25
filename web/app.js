@@ -1,5 +1,5 @@
 // 화면: 입력 → 계산(egress.js) → 병목 결과·공연장 밖(outside.js) → 시나리오 비교 → 보고서.
-// 화면 구성은 정희원 와이어프레임(Figma, 2026-11-22)을 따릅니다.
+// 화면 구성은 팀 와이어프레임(Figma, 2026-11-22)을 따릅니다.
 import { parseCSV, readSeats, readLinks, mergeParams, simulate, summarize, OUT } from "./egress.js";
 import { outsideFlow } from "./outside.js";
 import { fiveMinuteExits, PROFILE_NAMES, renderExitChart, setExitCursor, showObservation } from "./departure-view.js";
@@ -63,7 +63,7 @@ $("truth-link").addEventListener("click", (e) => {
   if (!e.target.closest("a")) return;
   e.preventDefault();
   showTab("compare");
-  requestAnimationFrame(() => $("truth").scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" }));
+  requestAnimationFrame(() => $("band-truth").scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" }));
 });
 document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.go)));
 
@@ -125,9 +125,14 @@ const floorBlocks = (floor = state.floor) => Object.entries(floor ?? {}).map(([i
 // 시나리오의 플로어 요약: 제외되지 않은 블록 수와 좌석 수
 function floorText(sc) {
   const excl = new Set(sc["제외_구역"] ?? []);
-  const on = floorBlocks(sc["플로어"]).filter((b) => !excl.has(b.id));
-  return on.length ? `플로어 ${on.length}블록 ${num(on.reduce((s, b) => s + b.seats, 0))}석` : "";
+  const on = floorBlocks(sc["플로어"] ?? null).filter((b) => !excl.has(b.id)); // 플로어가 없는 조건에 지금 불러온 배치의 블록이 붙지 않게
+  const typed = sc["플로어_인원"]; // 플로어 관객 수를 직접 넣은 경우
+  if (!on.length) return typed > 0 ? `플로어 ${num(typed)}명` : "";
+  return typed != null ? `플로어 ${on.length}블록 ${num(typed)}명` : `플로어 ${on.length}블록 ${num(on.reduce((s, b) => s + b.seats, 0))}석`;
 }
+// 판매 중인 플로어 블록의 좌석 수, 그리고 플로어 관객 수(입력란에 값이 있으면 그 값, 없으면 블록 좌석 수)
+const blockSeats = () => floorBlocks().filter((b) => !state.unsold.has(b.id)).reduce((s, b) => s + b.seats, 0);
+const floorPeople = () => ($("floor-n").value === "" ? blockSeats() : Number($("floor-n").value) || 0);
 
 // ---------------------------------------------------------------- ① 입력
 function fillForm() {
@@ -145,6 +150,7 @@ function fillForm() {
   $("preset").innerHTML = '<option value="all">전 좌석 판매 (기본)</option>' + presets
     .map(([k, sc]) => `<option value="${esc(k)}">${esc(sc["공연_프리셋"])}</option>`).join("");
   $("audience").value = "";
+  $("floor-n").value = "";
   $("preset-note").hidden = true;
   $("zone-count").textContent = ringSections().length;
   drawSeatMap();
@@ -159,6 +165,7 @@ $("preset").addEventListener("change", (e) => {
   state.thrust = sc["플로어_무대"] ?? null;
   state.fixed = sc["구역_인원"] ?? null;
   $("audience").value = sc["관객_수"] ?? "";
+  $("floor-n").value = sc["플로어_인원"] ?? ""; // 블록 배치가 있으면 비워 두고 블록 좌석 수를 씀
   const [start, end] = sc.premove_min ?? state.params.premove_min;
   $("pre0").value = start;
   $("pre1").value = end;
@@ -188,8 +195,7 @@ const visibleSections = () => [...sections().values(), ...(state.filter === "all
 function soldPeople() {
   let t = 0;
   for (const s of sections().values()) if (!state.unsold.has(s.id)) t += seatsOf(s);
-  for (const b of floorBlocks()) if (!state.unsold.has(b.id)) t += b.seats;
-  return t;
+  return t + floorPeople();
 }
 
 // 좌석 배치도: 예매처 좌석도와 같은 방향(위쪽이 무대)으로 그립니다.
@@ -271,7 +277,7 @@ function toggleSection(e) {
 $("seat-map").addEventListener("click", toggleSection);
 $("seat-map").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleSection(e); } });
 
-// 2층 평면도(정희원 Figma 'PlanImage 2F') 위에 외부 문 칩을 올립니다. 좌표는 그림 픽셀 기준.
+// 2층 평면도(Figma 'PlanImage 2F') 위에 외부 문 칩을 올립니다. 좌표는 그림 픽셀 기준.
 const PLAN = {
   src: "img/plan2f.png", w: 1560, h: 1440, center: [770, 790],
   view: "-280 -110 2120 1790",
@@ -345,11 +351,22 @@ function updateSummary() {
   const floorOn = floorBlocks().filter((b) => !state.unsold.has(b.id)).length;
   $("s-zones").textContent = `${ringSections().filter((s) => !state.unsold.has(s.id)).length}구역${floorOn ? ` + 플로어 ${floorOn}블록` : ""}`;
   $("s-doors").textContent = state.closed.size ? [...state.closed].join(", ") : "없음";
-  $("floor-pill").textContent = floorText({ "플로어": state.floor, "제외_구역": [...state.unsold] }) || "플로어 없음 (공연 배치에서 추가)";
+  $("floor-pill").textContent = floorText({ "플로어": state.floor, "제외_구역": [...state.unsold] }) || "플로어 블록 없음";
+  $("floor-n").placeholder = blockSeats() ? num(blockSeats()) : "0"; // 비워 두면 블록 좌석 수 그대로
   $("s-delay").textContent = delayText(Number($("delay2").value), Number($("delay3").value));
   $("pre-range").textContent = `${$("pre0").value}~${$("pre1").value}`;
+  drawDepart();
 }
-["audience", "delay2", "delay3", "pre0", "pre1"].forEach((id) => $(id).addEventListener("input", updateSummary));
+function drawDepart() {
+  const p0 = Number($("pre0").value) || 0, p1 = Number($("pre1").value) || 0;
+  const d2 = Number($("delay2").value) || 0, d3 = Number($("delay3").value) || 0;
+  const end = Math.max(p1 + Math.max(d2, d3), 10);
+  const span = Math.ceil(end / 10) * 10;
+  const pct = (v) => `${(v / span) * 100}%`;
+  for (const [id, d] of [["dep2", d2], ["dep3", d3]]) { $(id).style.left = pct(d + p0); $(id).style.width = pct(Math.max(p1 - p0, 0.5)); }
+  $("dep-axis").innerHTML = Array.from({ length: span / 10 + 1 }, (_, i) => `<span style="left:${pct(i * 10)}">${i * 10}분</span>`).join("");
+}
+["audience", "floor-n", "delay2", "delay3", "pre0", "pre1"].forEach((id) => $(id).addEventListener("input", updateSummary));
 
 // ---------------------------------------------------------------- 입력 → 계산 조건
 function baseParams() {
@@ -373,6 +390,13 @@ function currentScenario() {
   if (state.floor && state.thrust) sc["플로어_무대"] = state.thrust;
   if (state.fixed) sc["구역_인원"] = state.fixed;
   if ($("audience").value !== "") sc["관객_수"] = Number($("audience").value);
+  // 플로어 관객 수는 직접 넣었을 때만 넘긴다: 블록이 있으면 블록 좌석 수에 비례해 그 인원으로 맞추고, 없으면 가정 경로(플로어_기본경로)로 나감
+  const typedFloor = $("floor-n").value === "" ? null : Number($("floor-n").value) || 0;
+  if (typedFloor != null && (blockSeats() ? typedFloor !== blockSeats() : typedFloor > 0)) sc["플로어_인원"] = typedFloor;
+  if (sc["관객_수"] != null) {
+    const cap = soldPeople(); // 판매 좌석 + 플로어 관객
+    if (sc["관객_수"] > cap) throw new Error(`전체 관객 수 ${num(sc["관객_수"])}명이 판매한 좌석과 플로어를 합한 ${num(cap)}명보다 많습니다. 판매 구역이나 플로어 관객 수를 확인하세요.`);
+  }
   const preset = state.params.scenarios[$("preset").value];
   if (preset?.["입력_근거"] && preset["관객_수"] === sc["관객_수"] && sc.premove_profile === (preset.premove_profile ?? "uniform")
       && sc.premove_min.every((v, i) => v === (preset.premove_min ?? state.params.premove_min)[i])) {
@@ -401,10 +425,13 @@ function condText(sc) {
   const parts = [`판매 ${sold}구역${floorText(sc) ? ` + ${floorText(sc)}` : ""}`, closed, delayText(d2, d3)];
   if (sc["관객_수"]) parts.push(`관객 ${num(sc["관객_수"])}명`);
   if (sc.premove_min) parts.push(`${sc.premove_min.join("~")}분 · ${PROFILE_NAMES[sc.premove_profile ?? "uniform"]}`);
+  const zg = Object.keys(sc["구역_게이트"] ?? {}).length;
+  if (zg) parts.push(`출구 배정 ${zg}구역`);
   return parts.join(" · ");
 }
 
-const SC_TITLES = { S0: "기본 운영", S1: "서쪽 게이트 폐쇄", S2: "3층 5분 늦게 퇴장", S3: "로이킴 0~10분", R1120: "로이킴 · 균등", R1120C: "로이킴 · 중간 집중", 현재: "내 조건" };
+const SC_TITLES = { S0: "기본 운영", S1: "서쪽 게이트 폐쇄", S2: "3층 5분 늦게 퇴장", S4: "구역별 출구 배정", S3: "로이킴 0~10분", R1120: "로이킴 · 균등", R1120C: "로이킴 · 중간 집중", 현재: "내 조건" };
+const SC_ORDER = Object.keys(SC_TITLES);
 const scTitle = (n) => SC_TITLES[n] ?? n;
 const isRoyProfile = (name) => name === "R1120" || name === "R1120C";
 function referenceSeries() {
@@ -413,6 +440,7 @@ function referenceSeries() {
   }));
 }
 
+$("form").addEventListener("input", () => { $("error").textContent = ""; });
 $("form").addEventListener("submit", (e) => {
   e.preventDefault();
   $("error").textContent = "";
@@ -450,9 +478,24 @@ function kpiCards(r) {
   return [
     ["전원 퇴장 시간", (r.res.finishS / 60).toFixed(1), "분", "전체 관객 퇴장 완료"],
     ["90% 퇴장 시간", (r.res.t90S / 60).toFixed(1), "분", "대부분 관객의 퇴장 완료 시점"],
-    ["최대 대기 시간", r.maxW >= 60 ? (r.maxW / 60).toFixed(1) : Math.round(r.maxW), r.maxW >= 60 ? "분" : "초", "가장 오래 대기한 구간 기준"],
+    ["최대 대기 시간", fmtWait(r.maxW), "", "가장 오래 대기한 구간 기준"],
     ["최대 대기 인원", num(r.maxQ), "명", "병목 구간의 최대 줄"],
   ];
+}
+
+// 같은 게이트의 방풍실 3곳은 대기가 같게 나오므로, 외부 문 하나(E-7)가 아니라 게이트 단위로 이름을 붙입니다.
+// 받침에 따라 조사 고르기 (예: 기본 운영은 / 로이킴 공연 배치는)
+function josa(word, withBatchim, without) {
+  const c = String(word).trim().slice(-1).charCodeAt(0);
+  return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? withBatchim : without;
+}
+function gatePlace(link) {
+  if (!link.endsWith(`→${OUT}`)) return prettyLink(link);
+  const d = link.split("→")[0], map = state.outside?.문_게이트 ?? {}, g = map[d];
+  if (!g) return `${d} 문`;
+  const ds = Object.entries(map).filter(([, x]) => x === g).map(([k]) => k).sort();
+  const side = ({ "2-1문": "서쪽", "2-2문": "북쪽", "2-3문": "동쪽", "1-1문": "1층 남쪽", "1-2문": "1층 남서쪽", "1-3문": "1층 남동쪽" })[g] ?? "";
+  return `${side} ${g}(${ds[0]}~${ds[ds.length - 1]})`.trim();
 }
 
 function renderResult(elapsedStep) {
@@ -468,12 +511,15 @@ function renderResult(elapsedStep) {
   ].map(([k, v]) => `<span>${k} <b>${esc(v)}</b></span>`).join("");
   // 결과를 한 문장으로: 몇 명이 몇 분 만에, 어디서 가장 오래 기다리나
   const top = r.summary["병목_상위5"][0];
-  const side = (d) => ({ "2-1문": "서쪽", "2-2문": "북쪽", "2-3문": "동쪽", "1-1문": "1층 남쪽", "1-2문": "1층 남서쪽", "1-3문": "1층 남동쪽" })[state.outside?.문_게이트?.[d]] ?? "";
-  const where = top ? (top["선"].endsWith(`→${OUT}`) ? `${side(top["선"].split("→")[0])} ${top["선"].split("→")[0]} 문` : prettyLink(top["선"])) : "";
-  $("result-head").textContent = `${num(r.res.total)}명이 ${(r.res.finishS / 60).toFixed(1)}분 만에 모두 빠져나갑니다`;
-  $("result-sub").textContent = top && r.maxW >= 1
-    ? `가장 오래 기다리는 곳은 ${where.trim()}이고, 최대 ${fmtWait(r.maxW)} 기다립니다.`
-    : "어느 문에서도 줄이 거의 생기지 않습니다.";
+  const where = top ? gatePlace(top["선"]) : "";
+  // 제목은 병목(이 도구가 답하는 질문), 전원 퇴장 시간은 '한꺼번에 나설 때' 조건과 함께 아래 줄에
+  const [p0, p1] = sc.premove_min ?? state.params.premove_min;
+  const fin = `${num(r.res.total)}명이 ${(r.res.finishS / 60).toFixed(1)}분 만에 모두 나갑니다`;
+  const queued = top && r.maxW >= 1;
+  $("result-head").textContent = queued
+    ? `가장 막히는 곳은 ${where.trim()}, 최대 ${fmtWait(r.maxW)} 기다립니다`
+    : "어느 문에서도 줄이 거의 생기지 않습니다";
+  $("result-sub").textContent = `관객이 종료 후 ${p0}~${p1}분 사이에 자리에서 일어난다고 볼 때, ${fin}.`;
   $("kpis").innerHTML = kpiCards(r).map(([t, v, u, s]) => `<div class="kpi"><span>${t}</span><p><b>${v}</b> ${u}</p><small>${s}</small></div>`).join("");
 
   $("bottlenecks").tBodies[0].innerHTML = r.summary["병목_상위5"]
@@ -502,6 +548,7 @@ function selectScenario(name) {
   state.last = state.runs[name];
   state.selDoor = null;
   $("sc-tabs").innerHTML = Object.keys(state.runs)
+    .sort((x, y) => (SC_ORDER.indexOf(x) + 1 || 99) - (SC_ORDER.indexOf(y) + 1 || 99))
     .map((n) => `<button type="button" role="tab" aria-selected="${n === name}" class="${n === name ? "on" : ""}" data-sc="${n}">${esc(VIEW_LABEL[n] ?? n)}</button>`)
     .join("");
   $("mine").hidden = name !== "현재";
@@ -565,28 +612,45 @@ function gateLoads(r) {
   return g;
 }
 function operationAdvice(r) {
-  const wins = queueWindows(r.res).slice(0, 4);
-  const staff = wins.map(([k, x]) => ({ where: prettyLink(k), from: x.from - 1, to: x.to, max: Math.round(x.max) }));
+  // 같은 게이트의 방풍실 문(E-7·E-8·E-9)은 한 줄로 묶어 "문마다 최대 N명"으로 보여 줍니다.
+  const staff = [];
+  for (const [k, x] of queueWindows(r.res)) {
+    const where = gatePlace(k), door = k.endsWith(`→${OUT}`);
+    const prev = staff.find((s) => s.key === where);
+    const mx = Math.round(Math.max(x.max, r.res.maxQueue?.[k] ?? 0)); // 1분 기록과 5초 기록 중 큰 값(병목 표와 같은 숫자)
+    if (prev) { prev.from = Math.min(prev.from, x.from - 1); prev.to = Math.max(prev.to, x.to); prev.max = Math.max(prev.max, mx); continue; }
+    if (staff.length < 4) staff.push({ where: door ? `${where} 문 앞` : where, key: where, perDoor: door, from: x.from - 1, to: x.to, max: mx });
+  }
   const loads = Object.entries(gateLoads(r)).filter(([, x]) => x.open > 0);
   loads.sort((a, b) => a[1].wait - b[1].wait);
   const calm = loads[0], busy = loads[loads.length - 1];
   const station = state.lastOutside?.rows?.find((x) => x.id.startsWith("올림픽공원역"));
   const lines = [];
-  if (busy && calm && busy[1].wait - calm[1].wait >= 20) {
-    lines.push(`공연이 끝나면 ${GATE_NAME[busy[0]] ?? busy[0]}이 가장 붐빕니다. 그쪽 좌석이라도 ${GATE_NAME[calm[0]] ?? calm[0]}으로 나가시면 덜 기다립니다.`);
+  // 한 사람에게 '덜 붐비는 문'을 권하면 모두 그 문으로 몰립니다. 그래서 구역별 배정이 있을 때만 다른 출구를 안내합니다.
+  const zg = r.sc["구역_게이트"] ?? {};
+  const byGate = {};
+  for (const [z, g] of Object.entries(zg)) (byGate[g] ??= []).push(Number(z.split("-")[1].slice(1)));
+  if (Object.keys(byGate).length) {
+    const parts = Object.entries(byGate).sort().map(([g, ns]) => `${ns.sort((a, b) => a - b).join("·")}구역은 ${GATE_NAME[`${g.slice(2)}문`] ?? g}`);
+    lines.push(`공연이 끝나면 좌석 구역별로 나가실 출구를 안내합니다. ${parts.join(", ")}으로 나가 주세요. 나머지 구역은 가장 가까운 출구를 이용해 주세요.`);
+  } else if (busy && calm && busy[1].wait - calm[1].wait >= 20) {
+    lines.push(`공연이 끝나면 가장 가까운 출구를 이용해 주세요. ${GATE_NAME[busy[0]] ?? busy[0]} 쪽은 끝난 직후 잠시 붐비니, 서두르지 않으셔도 됩니다.`);
   } else {
     lines.push("공연이 끝나면 가장 가까운 출구를 이용해 주세요. 출구마다 혼잡이 비슷합니다.");
   }
   const closed = r.sc["닫는_문"] ?? [];
   if (closed.length) lines.push(`오늘은 ${closed.join(", ")} 출구를 이용할 수 없습니다.`);
-  if (station) lines.push(`올림픽공원역은 공연 종료 ${station.peakFrom}~${station.peakFrom + state.lastOutside.binMin}분 뒤가 가장 붐빕니다. 조금 머물다 출발하시면 여유롭습니다.`);
+  // 모두에게 '조금 머물다 출발'을 권하면 역 혼잡이 그대로 뒤로 밀릴 뿐이라, 같은 노선을 탈 수 있는 다른 역을 함께 알립니다.
+  const alt = state.outside?.destinations?.find((d) => d.id.startsWith("한성백제"));
+  const altMin = alt ? Math.min(...Object.values(alt.도보_분_게이트 ?? { x: alt.도보_분 })) : null;
+  if (station) lines.push(`올림픽공원역은 공연 종료 ${station.peakFrom}~${station.peakFrom + state.lastOutside.binMin}분 뒤가 가장 붐빕니다.${altMin ? ` 9호선은 한성백제역(걸어서 약 ${altMin}분)에서도 탈 수 있습니다.` : ""}`);
   return { staff, notice: lines.join(" ") };
 }
 function renderAdvice() {
   const a = operationAdvice(state.last);
   $("staff").innerHTML = a.staff.length
-    ? a.staff.map((x) => `<li><b>${esc(x.where)}</b><span>종료 후 ${Math.max(0, x.from)}~${x.to}분 · 최대 ${num(x.max)}명</span></li>`).join("")
-    : "<li><b>이 조건에서 50명 이상 대기한 구간이 없습니다.</b></li>";
+    ? a.staff.map((x) => `<li><b>${esc(x.where)}</b><span>종료 후 ${Math.max(0, x.from)}~${x.to}분 · ${x.perDoor ? "문마다 " : ""}최대 ${num(x.max)}명</span></li>`).join("")
+    : "<li><b>줄이 50명 넘게 서는 곳이 없습니다.</b><span>출구마다 기본 안내만 두면 됩니다.</span></li>";
   $("notice").textContent = a.notice;
   state.advice = a;
 }
@@ -651,7 +715,7 @@ function renderFrame() {
   const peak = r.summary["병목_상위5"][0];
   $("pb-hot").innerHTML = live
     ? hot ? `지금 가장 긴 줄: <b>${esc(prettyLink(hot[0]))}</b> ${num(hot[1])}명` : "지금 줄 선 곳 없음"
-    : peak ? `가장 오래 기다린 곳 · <b>${esc(prettyLink(peak["선"]))}</b> ${fmtWait(r.maxW)}` : "이 조건에서 계산된 대기열 없음";
+    : peak ? `가장 오래 기다린 곳: <b>${esc(gatePlace(peak["선"]))}</b> ${fmtWait(r.maxW)}` : "이 조건에서 계산된 대기열 없음";
   $("pb-slider").value = String(pb.step);
   $("pb-play").textContent = pb.playing ? "멈춤" : pb.step >= pb.n ? "처음부터 재생" : "이어서 재생";
   drawPlan();
@@ -786,7 +850,8 @@ function crowdFor(r) {
   const closed = [...(r.sc["닫는_문"] ?? [])].sort(), floorExits = r.sc["플로어_출구"] ?? null;
   const id = `${$("dataset").value}|${closed.join(",")}|${floorExits?.join(",") ?? "*"}`;
   if (!state.flowFields.has(id)) state.flowFields.set(id, makeSpace(PLAN, state.nodes, { closed: new Set(closed), floorExits }));
-  return makeCrowd(state.flowFields.get(id), 6000, r.res.routes); // 입자가 계산 모델의 경로(첫 출입구·계단, 나갈 문)를 따르게 한다
+  // 입자가 계산 모델의 경로(첫 출입구·계단, 나갈 문, 구역별 출구 배정)를 따르게 한다
+  return makeCrowd(state.flowFields.get(id), 6000, r.res.routes, { routesBy: r.res.routesBy, zoneGate: r.res.zoneGate });
 }
 function startFlowAnimation() {
   if (flowFrame) return;
@@ -899,7 +964,7 @@ function fillDestInputs() {
   const gateList = state.outside.게이트 ?? [];
   $("dest-inputs").tHead.innerHTML = `<tr><th rowspan="2">목적지</th><th rowspan="2">비율(%)</th><th colspan="${gateList.length}">게이트에서 도보(분)</th></tr><tr>${gateList.map((g) => `<th>${esc(g)}</th>`).join("")}</tr>`;
   $("dest-inputs").tBodies[0].innerHTML = dests
-    .map((d, i) => `<tr title="${esc(d.도보_근거 ?? "")}"><td>${esc(d.id)}</td><td><input type="number" min="0" step="1" data-i="${i}" data-k="비율" value="${d.비율}"></td>${(state.outside.게이트 ?? []).map((g) => `<td><input type="number" min="0" step="1" data-i="${i}" data-g="${g}" value="${d.도보_분_게이트?.[g] ?? d.도보_분}"></td>`).join("")}</tr>`)
+    .map((d, i) => `<tr title="${esc(d.도보_근거 ?? "")}"><td>${esc(d.id)}</td><td><input type="number" min="0" step="1" data-i="${i}" data-k="비율" value="${d.비율}" aria-label="${esc(d.id)} 비율(%)"></td>${(state.outside.게이트 ?? []).map((g) => `<td><input type="number" min="0" step="1" data-i="${i}" data-g="${g}" value="${d.도보_분_게이트?.[g] ?? d.도보_분}" aria-label="${esc(d.id)} ${esc(g)}에서 도보(분)"></td>`).join("")}</tr>`)
     .join("");
 }
 $("dest-inputs").addEventListener("change", (e) => {
@@ -913,20 +978,24 @@ $("dest-inputs").addEventListener("change", (e) => {
   renderReport();
 });
 
-const DEST_COLORS = ["#3b5b92", "#7a5cc2", "#2c8a8a", "#c0702c", "#8a94a6", "#b8478a"];
+const DEST_COLORS = ["#1b2433", "#3f7fbf", "#8fbbe3", "#4a6285", "#b8bfca", "#6b7482"];
+const DEST_DASH = (id) => (/주차|차량/.test(id) ? "6 4" : "");
 
 function drawOutsideChart(id, bins, curves) {
   const W = 640, H = 260, L = 52, B = 28, T = 10, R = 10;
-  const maxV = Math.max(1, ...curves.flatMap((r) => r.series));
+  const raw = Math.max(1, ...curves.flatMap((r) => r.series));
+  const mag = 10 ** Math.floor(Math.log10(raw / 3)), step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => raw / s <= 4), step1 = Math.max(1, step);
+  const maxV = Math.ceil(raw / step1) * step1;
+  const ticks = Array.from({ length: Math.round(maxV / step1) + 1 }, (_, i) => i * step1);
   const nb = bins.length;
   const x = (i) => L + ((i + 0.5) / nb) * (W - L - R);
   const y = (v) => H - B - (v / maxV) * (H - B - T);
   let svg = "";
-  for (const f of [0, 0.5, 1]) svg += `<line x1="${L}" x2="${W - R}" y1="${y(f * maxV)}" y2="${y(f * maxV)}" class="grid"/><text x="${L - 6}" y="${y(f * maxV) + 4}" class="axis" text-anchor="end">${num(f * maxV)}</text>`;
+  for (const v of ticks) svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${L - 6}" y="${y(v) + 4}" class="axis" text-anchor="end">${num(v)}</text>`;
   bins.forEach((m, i) => { if (i % 2 === 0) svg += `<text x="${x(i)}" y="${H - 8}" class="axis" text-anchor="middle">${m}분</text>`; });
   curves.forEach((r, k) => {
     const pts = r.series.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
-    svg += `<polyline points="${pts}" fill="none" stroke="${DEST_COLORS[k % DEST_COLORS.length]}" stroke-width="2"/>`;
+    svg += `<polyline points="${pts}" fill="none" stroke="${DEST_COLORS[k % DEST_COLORS.length]}" stroke-width="${k === 0 ? 3 : 2}" stroke-dasharray="${DEST_DASH(r.id ?? "")}" stroke-linejoin="round"/>`;
   });
   $(id).innerHTML = svg;
 }
@@ -938,9 +1007,9 @@ function renderOutside() {
   if (!state.last || !state.outside) return;
   const flow = outsideFlow(state.last.res, state.outside.destinations, state.outside.binMin ?? 5, state.outside.문_게이트);
   state.lastOutside = flow;
-  drawOutsideChart("outside-chart", flow.bins, flow.rows.map((r) => r.arrival));
+  drawOutsideChart("outside-chart", flow.bins, flow.rows.map((r) => ({ ...r.arrival, id: r.id })));
   $("outside-caption").textContent = `${flow.binMin}분 동안 도착하는 인원, 가로축은 공연이 끝난 뒤 지난 시간`;
-  $("outside-legend").innerHTML = flow.rows.map((r, k) => `<span><i class="ln" style="background:${DEST_COLORS[k % DEST_COLORS.length]}"></i>${esc(r.id)}</span>`).join("");
+  $("outside-legend").innerHTML = flow.rows.map((r, k) => `<span><i class="ln${DEST_DASH(r.id) ? " dash" : ""}" style="${DEST_DASH(r.id) ? `border-top:2px dashed ${DEST_COLORS[k % DEST_COLORS.length]}` : `background:${DEST_COLORS[k % DEST_COLORS.length]}`}"></i>${esc(r.id)}</span>`).join("");
   $("outside-table").tBodies[0].innerHTML = flow.rows
     .map((r) => {
       const a = r.arrival;
@@ -1010,7 +1079,7 @@ function renderCompare() {
       const change = r.name === "S0" ? "기준값" : `${d >= 0 ? "+" : "−"}${Math.abs(d / 60).toFixed(1)}분`;
       const pick = ["A", "B"].map((k) => `<button type="button" class="ab ${state.ab[k] === r.name ? "on" : ""}" data-ab="${k}" data-sc="${r.name}" aria-pressed="${state.ab[k] === r.name}">${k}</button>`).join("");
       const tag = r.name === "S0" ? ' <span class="tag">기준</span>' : "";
-      return `<tr class="${state.ab.A === r.name || state.ab.B === r.name ? "picked" : ""}"><td class="ab-cell">${pick}</td><td><b>${r.name === "현재" ? "" : r.name + " "}${scTitle(r.name)}</b>${tag}<br><small>${esc(r.sc["설명"] ?? "")}</small></td><td>${esc(condText(r.sc))}</td><td>${fmtMin(r.res.finishS)}</td><td>${fmtMin(r.res.t90S)}</td><td><i class="dot ${level(r.maxW)}"></i>${fmtWait(r.maxW)}</td><td>${num(r.maxQ)}명</td><td class="${d > 0 && r.name !== "S0" ? "worse" : ""}">${change}</td></tr>`;
+      return `<tr class="${state.ab.A === r.name || state.ab.B === r.name ? "picked" : ""}"><td class="ab-cell">${pick}</td><td><b>${scTitle(r.name)}</b>${tag}<br><small>${esc(r.sc["설명"] ?? "")}</small></td><td>${esc(condText(r.sc))}</td><td>${fmtMin(r.res.finishS)}</td><td>${fmtMin(r.res.t90S)}</td><td><i class="dot ${level(r.maxW)}"></i>${fmtWait(r.maxW)}</td><td>${num(r.maxQ)}명</td><td class="${d > 0 && r.name !== "S0" ? "worse" : ""}">${change}</td></tr>`;
     })
     .join("");
   renderAB();
@@ -1024,13 +1093,13 @@ $("compare").addEventListener("click", (e) => {
 
 function miniPlan(r) {
   const closed = new Set(r.sc["닫는_문"] ?? []);
-  return `<svg viewBox="${PLAN_VIEW_LARGE}" class="mini-plan" role="img" aria-label="${esc(r.name)} 문별 혼잡">` +
+  return `<svg viewBox="${PLAN_VIEW_LARGE}" class="mini-plan" role="group" aria-label="${esc(scTitle(r.name))} 문별 혼잡">` +
     planMarkup((d) => ({ cls: closed.has(d) ? "shut" : level(r.res.maxWait[`${d}→${OUT}`] ?? 0) }), { size: "large" }) + "</svg>";
 }
 
 function renderAB() {
   const A = state.runs[state.ab.A], B = state.runs[state.ab.B];
-  const panel = (k, r) => `<h3><i class="letter">${k}</i>${r.name === "현재" ? "" : r.name + " "}${scTitle(r.name)}</h3>${miniPlan(r)}<div class="grid2 mini"><div class="cell"><span>전원 퇴장</span><b>${fmtMin(r.res.finishS)}</b></div><div class="cell"><span>최대 대기</span><b>${fmtWait(r.maxW)}</b></div></div>`;
+  const panel = (k, r) => `<h3><i class="letter">${k}</i>${scTitle(r.name)}</h3>${miniPlan(r)}<div class="grid2 mini"><div class="cell"><span>전원 퇴장</span><b>${fmtMin(r.res.finishS)}</b></div><div class="cell"><span>최대 대기</span><b>${fmtWait(r.maxW)}</b></div></div>`;
   $("ab-a").innerHTML = panel("A", A);
   $("ab-b").innerHTML = panel("B", B);
   const rows = [
@@ -1056,16 +1125,17 @@ function renderRange(params) {
   $("range").tHead.innerHTML = `<tr><th rowspan="2">상황</th>${WIDTHS.map((w) => `<th colspan="${FLOWS.length}" class="grp">문 폭 ${w}m</th>`).join("")}<th rowspan="2">범위</th></tr><tr>${cols.map(([, f]) => `<th class="sub-h">${f}명</th>`).join("")}</tr>`;
   const names = Object.keys(state.runs);
   const results = {};
-  $("range").tBodies[0].innerHTML = names.map((n) => `<tr data-n="${n}"><td>${n === "현재" ? "현재 입력" : `${n} ${scTitle(n)}`}</td>${cols.map(() => "<td>…</td>").join("")}<td>…</td></tr>`).join("");
+  $("range").tBodies[0].innerHTML = names.map((n) => `<tr data-n="${n}"><td>${scTitle(n)}</td>${cols.map(() => "<td>…</td>").join("")}<td>…</td></tr>`).join("");
   $("range-note").textContent = "계산 중…";
   let i = 0;
   const step = () => {
     if (token !== rangeToken) return;
     if (i >= names.length) {
       const all = Object.values(results).flat();
-      $("range-note").textContent = `모든 경우를 합치면 ${Math.min(...all).toFixed(1)}분에서 ${Math.max(...all).toFixed(1)}분 사이입니다.`;
+      $("range-note").textContent = `모든 경우를 합치면 ${Math.min(...all).toFixed(1)}분에서 ${Math.max(...all).toFixed(1)}분 사이입니다. 숫자는 흔들려도 가장 먼저 막히는 쪽은 모든 경우에서 동쪽, 다음은 서쪽입니다(북쪽은 줄 없음).`;
       state.range = { cols, results };
       renderReport();
+      renderFollow(params);
       return;
     }
     const n = names[i++];
@@ -1074,15 +1144,33 @@ function renderRange(params) {
     const vals = cols.map(([w, f]) => simulate(state.net, basis, { ...sc, 문_폭_m: w, 문_통과량: f }).finishS / 60);
     results[n] = vals;
     const tr = $("range").tBodies[0].querySelector(`tr[data-n="${n}"]`);
-    tr.innerHTML = `<td>${n === "현재" ? "현재 입력" : `${n} ${scTitle(n)}`}</td>${vals.map((v, k) => `<td class="${k === 0 ? "base" : ""}">${v.toFixed(1)}</td>`).join("")}<td><b>${Math.min(...vals).toFixed(1)}~${Math.max(...vals).toFixed(1)}분</b></td>`;
+    tr.innerHTML = `<td>${scTitle(n)}</td>${vals.map((v, k) => `<td class="${k === 0 ? "base" : ""}">${v.toFixed(1)}</td>`).join("")}<td><b>${Math.min(...vals).toFixed(1)}~${Math.max(...vals).toFixed(1)}분</b></td>`;
     setTimeout(step, 0);
   };
   setTimeout(step, 0);
 }
 
+// 구역별 출구 배정을 따르는 비율별 결과: 0%(배정 없음)~100%
+function renderFollow(params) {
+  const s4 = state.runs?.S4?.sc;
+  if (!s4) { $("follow").hidden = true; return; }
+  const rows = [0, 0.3, 0.5, 0.7, 1].map((f) => {
+    const res = simulate(state.net, params, { ...s4, 배정_따름_비율: f });
+    return { f, q: Math.max(0, ...Object.values(res.maxQueue)), w: Math.max(0, ...Object.values(res.maxWait)), fin: res.finishS / 60 };
+  });
+  const top = Math.max(...rows.map((r) => r.q)) || 1;
+  $("follow-rows").innerHTML = rows.map((r) => `
+    <div class="frow"><span class="fl">${r.f ? `${Math.round(r.f * 100)}%가 따를 때` : "배정 없음"}</span>
+      <span class="ftrack"><i class="${level(r.w)}" style="width:${((r.q / top) * 100).toFixed(1)}%"></i></span>
+      <span class="fv">가장 긴 줄 <b>${num(r.q)}명</b> · 대기 ${fmtWait(r.w)} · 전원 ${r.fin.toFixed(1)}분</span></div>`).join("");
+  const half = rows.find((r) => r.f === 0.5);
+  $("follow-note").textContent = `절반만 따라도 가장 긴 줄이 ${num(rows[0].q)}명에서 ${num(half.q)}명으로 줄어듭니다. 배정한 구역 앞 안내 인력과 전광판 안내로 따르는 비율을 높이는 것이 핵심입니다.`;
+  $("follow").hidden = false;
+}
+
 // ---------------------------------------------------------------- ④ 보고서
 function fillReportSelects() {
-  const opts = Object.keys(state.runs).map((n) => `<option value="${n}">${n === "현재" ? "현재 입력 (사용자 조건)" : `${n} ${scTitle(n)}`}</option>`).join("");
+  const opts = Object.keys(state.runs).map((n) => `<option value="${n}">${scTitle(n)}</option>`).join("");
   const keep = [$("rep-base").value, $("rep-cmp").value];
   $("rep-base").innerHTML = opts;
   $("rep-cmp").innerHTML = opts;
@@ -1096,7 +1184,7 @@ function renderReport() {
   const base = state.runs[$("rep-base").value] ?? state.runs.S0;
   const cmp = state.runs[$("rep-cmp").value] ?? state.last;
   const today = new Date().toLocaleDateString("sv-SE"); // 사용자 지역 날짜(YYYY-MM-DD)
-  const label = (r) => (r.name === "현재" ? "현재 입력" : `${r.name} ${scTitle(r.name)}`);
+  const label = (r) => scTitle(r.name);
   const top = cmp.summary["병목_상위5"];
   const kpi = kpiCards(cmp).map(([t, v, u]) => `<div class="cell"><span>${t}</span><b>${v}</b> ${u}</div>`).join("");
   const metric = (t, a, b, f, u) => {
@@ -1104,7 +1192,7 @@ function renderReport() {
     return `<tr><td>${t}</td><td>${f(a)}</td><td>${f(b)}</td><td>${d > 0 ? "+" : d < 0 ? "−" : "±"}${f(Math.abs(d))}${u}</td></tr>`;
   };
   const m1 = (v) => (v / 60).toFixed(1);
-  const cmpTable = `<table class="tbl"><thead><tr><th>지표</th><th>${esc(base.name)}</th><th>${esc(cmp.name)}</th><th>변화</th></tr></thead><tbody>
+  const cmpTable = `<table class="tbl"><thead><tr><th>지표</th><th>${esc(label(base))}</th><th>${esc(label(cmp))}</th><th>변화</th></tr></thead><tbody>
     ${metric("전원 퇴장(분)", base.res.finishS, cmp.res.finishS, m1, "분")}
     ${metric("90% 퇴장(분)", base.res.t90S, cmp.res.t90S, m1, "분")}
     ${metric("최대 대기(초)", base.maxW, cmp.maxW, (v) => num(v), "초")}
@@ -1123,21 +1211,21 @@ function renderReport() {
     <div class="cond">분석 조건 <span>${esc(condText(cmp.sc))}</span></div>
     <div class="kpis4">${kpi}</div>
     <div class="two">
-      <div><h4>병목 지도 (${esc(label(cmp))})</h4>${miniPlan(cmp)}<p class="legend"><span><i class="sw ok"></i>원활</span> <span><i class="sw mid"></i>주의</span> <span><i class="sw bad"></i>혼잡</span> <span><i class="sw shut"></i>폐쇄</span></p></div>
-      <div><h4>시나리오 비교 (${esc(base.name)} 기준)</h4>${cmpTable}</div>
+      <div><h2 class="a4h">병목 지도 (${esc(label(cmp))})</h2>${miniPlan(cmp)}<p class="legend"><span><i class="sw ok"></i>원활</span> <span><i class="sw mid"></i>주의</span> <span><i class="sw bad"></i>혼잡</span> <span><i class="sw shut"></i>폐쇄</span></p></div>
+      <div><h2 class="a4h">시나리오 비교 (${esc(label(base))} 기준)</h2>${cmpTable}</div>
     </div>
-    <h4>주요 분석 결과</h4>
+    <h2 class="a4h">주요 분석 결과</h2>
     <table class="tbl kv"><tbody>
-      <tr><th>핵심 병목 위치</th><td>${top[0] ? `${esc(prettyLink(top[0]["선"]))} — 최대 ${fmtWait(top[0]["최대_대기_초"])} 대기, 줄 ${num(top[0]["최대_대기_인원"])}명 → 안내 인력 우선 배치 검토` : "-"}</td></tr>
-      <tr><th>비교 결과</th><td>${esc(label(cmp))}은(는) ${esc(label(base))}${Math.abs(d) < 0.05 ? "과 전원 퇴장 시간이 같습니다" : `보다 전원 퇴장이 ${Math.abs(d).toFixed(1)}분 ${d > 0 ? "늦습니다" : "빠릅니다"}`}.</td></tr>
-      <tr><th>안내 인력 우선</th><td>${(() => { const a = operationAdvice(cmp); return a.staff.length ? a.staff.map((x) => `${esc(x.where)}(종료 후 ${Math.max(0, x.from)}~${x.to}분, 최대 ${num(x.max)}명)`).join(", ") : "줄 50명 이상인 곳 없음"; })()}</td></tr>
+      <tr><th>핵심 병목 위치</th><td>${top[0] ? `${esc(gatePlace(top[0]["선"]))} — 최대 ${fmtWait(top[0]["최대_대기_초"])} 대기, ${top[0]["선"].endsWith(`→${OUT}`) ? "문마다 " : ""}줄 ${num(top[0]["최대_대기_인원"])}명 → 안내 인력 우선 배치 검토` : "-"}</td></tr>
+      <tr><th>비교 결과</th><td>${esc(label(cmp))}${josa(label(cmp), "은", "는")} ${esc(label(base))}${Math.abs(d) < 0.05 ? `${josa(label(base), "과", "와")} 전원 퇴장 시간이 같습니다` : `보다 전원 퇴장이 ${Math.abs(d).toFixed(1)}분 ${d > 0 ? "늦습니다" : "빠릅니다"}`}.</td></tr>
+      <tr><th>안내 인력 우선</th><td>${(() => { const a = operationAdvice(cmp); return a.staff.length ? a.staff.map((x) => `${esc(x.where)}(종료 후 ${Math.max(0, x.from)}~${x.to}분, ${x.perDoor ? "문마다 " : ""}최대 ${num(x.max)}명)`).join(", ") : "줄 50명 이상인 곳 없음"; })()}</td></tr>
       <tr><th>관객 안내 문구</th><td>${esc(operationAdvice(cmp).notice)}</td></tr>
-      <tr><th>병목 상위 5곳</th><td>${top.map((b) => `${esc(prettyLink(b["선"]))}(${fmtWait(b["최대_대기_초"])})`).join(", ") || "대기 없음"}</td></tr>
+      <tr><th>병목 상위</th><td>${[...new Map(top.map((b) => [gatePlace(b["선"]), b])).entries()].map(([w, b]) => `${esc(w)} ${fmtWait(b["최대_대기_초"])}`).join(", ") || "대기 없음"}</td></tr>
       <tr><th>결과 범위</th><td>${rg ? `문 폭 1.8~2.35m, 통과 속도 0.92~1.3을 바꾸면 전원 퇴장 ${Math.min(...rg).toFixed(1)}~${Math.max(...rg).toFixed(1)}분` : "계산 중"}</td></tr>
       <tr><th>공연장 밖</th><td>${esc(out)}</td></tr>
       <tr><th>계산 기준값</th><td>출발 퍼짐 ${pre[0]}~${pre[1]}분 · 통과 속도 문 ${cmp.sc["문_통과량"] ?? p.specific_flow["문"]}, 계단 ${p.specific_flow["계단"]}명/초/m · 문 폭 ${cmp.sc["문_폭_m"] ?? 2.35}m(추정값, 기관 회신 11/23)</td></tr>
     </tbody></table>
-    <p class="fine">${cmp.sc["입력_근거"] ? esc(cmp.sc["입력_근거"]) + " " : ""}문헌 기준값과 가정값으로 계산한 계획용 추정이며, 문별 실측으로 검증된 값이 아닙니다. 재해대처계획의 피난 계획 검토 자료로 활용할 수 있습니다.</p>
+    <p class="fine">${cmp.sc["입력_근거"] ? esc(cmp.sc["입력_근거"]) + " " : ""}문헌 기준값과 가정값으로 계산한 계획용 추정이며, 문별 실측으로 검증된 값이 아닙니다. 재해대처계획의 인명피해 방지조치(밀집 관리·안내 인력) 검토 자료로 활용할 수 있으며, 화재 등 비상 대피 계산은 포함하지 않습니다.</p>
     <p class="page-foot"><span>KSPO DOME 공연 퇴장 안전 시뮬레이터</span><span>1 / 1</span></p>`;
 }
 $("print").addEventListener("click", () => window.print());
@@ -1154,7 +1242,7 @@ new ResizeObserver(fitA4).observe(document.querySelector(".a4-wrap"));
 // ---------------------------------------------------------------- 실제 공연과 맞춰 보기
 async function renderTruth() {
   const v = await loadText("data/validation.json").then(JSON.parse).catch(() => null);
-  if (!v?.공연?.length) { $("truth").hidden = true; return; }
+  if (!v?.공연?.length) { $("truth").hidden = true; $("band-truth").hidden = true; return; }
   // 공연(가수)별로 묶습니다. 라벨 "1121_로이킴" → 날짜 11/21, 이름 로이킴
   const groups = {};
   for (const s of v.공연) {

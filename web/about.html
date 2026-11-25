@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <title>프로젝트 소개 · KSPO DOME 공연 퇴장 안전 시뮬레이터</title>
-  <meta name="description" content="공연이 끝난 뒤 어느 문이 막히는지 공연 전에 계산하는 KSPO DOME 안전관리자용 도구를 8장으로 소개합니다.">
+  <meta name="description" content="공연이 끝난 뒤 어느 문이 막히는지 공연 전에 계산하는 KSPO DOME 안전관리자용 도구를 9장으로 소개합니다.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
@@ -37,9 +38,19 @@
     /* 표지 */
     .cover .title-sub { font-size: clamp(16px, 1.5vw, 19px); color: #c3ccd9; margin: 0 0 8px; }
     .cover img { border: 0; border-radius: 14px; }
+    .cover h1 { font-size: clamp(34px, 4.6vw, 60px); line-height: 1.15; letter-spacing: -0.02em; }
     .meta { margin-top: 28px; font-size: 14px; color: #9aa6b8; }
 
     /* 큰 숫자 */
+    .two .figs .fig b { font-size: clamp(34px, 4vw, 58px); }
+    .two.lead-left { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+    .crowd svg { width: 100%; max-height: 62dvh; display: block; }
+    .crowd .ring { fill: none; stroke: #e4eaf3; stroke-width: 44; }
+    .crowd .bowl { fill: #f4f6f9; stroke: #dde2e9; stroke-width: 2; }
+    .crowd .stage { fill: #e4eaf3; } .crowd .st { font-size: 13px; fill: var(--primary); text-anchor: middle; font-weight: 500; }
+    .crowd .g { stroke: #fff; stroke-width: 4; opacity: .92; } .crowd .g.mid { fill: #e3ae18; } .crowd .g.ok { fill: #3fa866; }
+    .crowd .gl { font-size: 15px; font-weight: 700; fill: var(--navy); text-anchor: middle; }
+    .crowd .gn { font-size: 20px; font-weight: 900; fill: var(--navy); text-anchor: middle; font-variant-numeric: tabular-nums; }
     .figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 32px; margin: 8px 0 28px; }
     .fig b { display: block; font-size: clamp(40px, 6vw, 76px); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
     .fig b small { font-size: 0.4em; font-weight: 700; margin-left: 4px; }
@@ -112,26 +123,36 @@
     <div class="inner two">
       <div>
         <p class="title-sub">KSPO DOME 공연 퇴장 안전 시뮬레이터</p>
-        <h1>공연이 끝나고 15분, 어느 문이 막힐까</h1>
+        <h1>공연이 끝나고 15분,<br>어느 문이 막힐까</h1>
         <p class="lead">관객이 어느 문으로 언제 빠져나가는지 공연 전에 계산해, 막히는 문과 분산 퇴장안을 안전관리 담당자에게 보여 주는 웹 도구입니다.</p>
-        <p class="meta">2026 한국체육산업개발 공공데이터 활용 경진대회 · 강동현 · 정의석 · 이승원 · 정희원</p>
+        <p class="meta">2026 한국체육산업개발 공공데이터 활용 경진대회 · 강동현 · 정의석 · 이승원</p>
       </div>
       <figure><img src="img/about/dome.webp" alt="기관 3D 모델 위에 외부 문별 대기 줄을 기둥으로 표시한 화면" width="1400" height="821"></figure>
     </div>
   </section>
 
   <section class="slide" aria-label="문제">
-    <div class="inner">
+    <div class="inner two lead-left">
+      <div>
       <h2>1만 4천 명이 한꺼번에 나가는데, 근거는 경험뿐입니다</h2>
       <div class="figs">
-        <div class="fig"><b>14,151<small>명</small></b><span>KSPO DOME 좌석이 모두 찼을 때 (52개 구역)</span></div>
-        <div class="fig"><b>14.7<small>분</small></b><span>외부 문 9곳으로 모두 빠져나가는 시간 (계산)</span></div>
+        <div class="fig"><b>14,151<small>명</small></b><span>KSPO DOME 스탠드 좌석이 모두 찼을 때 (52개 구역, 플로어 제외)</span></div>
+        <div class="fig"><b>14.7<small>분</small></b><span>관객이 종료 후 0~10분에 한꺼번에 나설 때, 외부 문 9곳으로 모두 빠져나가는 시간 (계산)</span></div>
       </div>
       <ul class="points">
         <li><b>공연마다 막히는 문이 다릅니다</b><span>무대 배치와 판매 구역이 바뀌면 사람이 몰리는 게이트도 바뀝니다.</span></li>
         <li><b>안내 인력을 어디에 몇 명 둘지 숫자가 없습니다</b><span>지금은 지난 공연의 경험으로 정합니다.</span></li>
         <li><b>계획은 법으로 정해진 일입니다</b><span>등록 공연장은 다음 해 재해대처계획을 매년 12월 31일까지 신고합니다.</span></li>
       </ul>
+      </div>
+      <figure class="crowd"><svg viewBox="-40 -40 480 480" role="img" aria-label="기본 운영에서 게이트별 퇴장 인원: 서쪽 5,604명, 북쪽 2,358명, 동쪽 6,192명">
+          <circle cx="200" cy="200" r="150" class="ring"/><circle cx="200" cy="200" r="88" class="bowl"/>
+          <rect x="164" y="186" width="72" height="28" rx="4" class="stage"/><text x="200" y="205" class="st">무대</text>
+          <circle cx="40" cy="200" r="53" class="g mid"/><circle cx="200" cy="40" r="34" class="g ok"/><circle cx="360" cy="200" r="56" class="g mid"/>
+          <text x="40" y="300" class="gl">서쪽 2-1문</text><text x="40" y="326" class="gn">5,604명</text>
+          <text x="200" y="128" class="gl">북쪽 2-2문</text><text x="200" y="154" class="gn">2,358명</text>
+          <text x="360" y="300" class="gl">동쪽 2-3문</text><text x="360" y="326" class="gn">6,192명</text>
+        </svg><figcaption>가까운 문으로 나가면(기본 운영 계산) 북쪽 문은 비고, 동·서 게이트에 사람이 몰립니다. 원의 넓이는 게이트별 퇴장 인원에 비례합니다.</figcaption></figure>
     </div>
   </section>
 
@@ -162,26 +183,41 @@
       <div>
         <h2>막히는 문이 3D 공연장 위에서 보입니다</h2>
         <ul class="points">
-          <li><b>가장 오래 기다리는 곳: 동쪽 E-7 문, 1분 35초</b><span>기둥 높이가 그 문 앞 줄의 길이입니다.</span></li>
+          <li><b>가장 오래 기다리는 곳: 동쪽 2-3문(E-7~E-9), 1분 35초</b><span>기둥 높이는 그 문 앞에 줄 선 인원에 비례합니다.</span></li>
           <li><b>안내 인력 배치표가 바로 나옵니다</b><span>줄이 50명 넘게 생기는 곳과 시간대를 순서대로 알려 줍니다.</span></li>
-          <li><b>관객 안내 문구도 만들어 줍니다</b><span>붐비는 문을 피하는 길과 역이 붐비는 시간을 한 문단으로.</span></li>
+          <li><b>관객 안내 문구도 만들어 줍니다</b><span>구역별로 나갈 출구와 역이 붐비는 시간을 한 문단으로.</span></li>
         </ul>
       </div>
-      <figure><img src="img/about/result.webp" alt="병목 결과 화면: 시나리오 탭, 3D 기둥, 가장 오래 기다리는 E-7 문 표시" width="1800" height="981" loading="lazy"><figcaption>기본 운영, 관객 14,151명, 문 폭 2.35m(추정값)</figcaption></figure>
+      <figure><img src="img/about/result.webp" alt="병목 결과 화면: 시나리오 탭, 3D 기둥, 가장 오래 기다리는 동쪽 문 표시" width="1800" height="981" loading="lazy"><figcaption>기본 운영, 관객 14,151명, 문 폭 2.35m(추정값)</figcaption></figure>
     </div>
   </section>
 
   <section class="slide" aria-label="시나리오 비교">
     <div class="inner">
-      <h2>3층을 5분 늦게 내보내면 가장 긴 줄이 절반 아래로 줄어듭니다</h2>
-      <p class="lead">같은 공연장, 같은 관객 수에서 운영 방법만 바꿔 가장 긴 줄을 비교했습니다.</p>
+      <h2>구역 7곳의 출구만 바꿔도 가장 긴 줄이 절반 아래로 줄어듭니다</h2>
+      <p class="lead">스탠드 만석(14,151명)에서 운영 방법만 바꿔 가장 긴 줄을 비교했습니다. 마지막 줄은 로이킴 공연 배치(무대 뒤 미판매, 관객 8,000명을 판매 좌석에 나눔)입니다.</p>
       <div class="bars" role="list">
         <div class="bar" role="listitem"><div class="name"><b>서쪽 게이트 폐쇄</b><span>전원 퇴장 16.8분</span></div><div class="track"><div class="fill bad" style="width:100%"></div><em style="right:12px;color:#fff">1,211명 · 대기 3분 18초</em></div></div>
         <div class="bar" role="listitem"><div class="name"><b>기본 운영</b><span>전원 퇴장 14.7분</span></div><div class="track"><div class="fill" style="width:37.7%"></div><em style="left:calc(37.7% + 10px)">456명 · 대기 1분 35초</em></div></div>
+        <div class="bar" role="listitem"><div class="name"><b>구역별 출구 배정</b><span>전원 퇴장 14.3분</span></div><div class="track"><div class="fill ok" style="width:15.8%"></div><em style="left:calc(15.8% + 10px)">191명 · 대기 31초</em></div></div>
         <div class="bar" role="listitem"><div class="name"><b>3층 5분 늦게 퇴장</b><span>전원 퇴장 17.8분</span></div><div class="track"><div class="fill ok" style="width:16.3%"></div><em style="left:calc(16.3% + 10px)">197명 · 대기 48초</em></div></div>
         <div class="bar" role="listitem"><div class="name"><b>로이킴 공연 배치</b><span>관객 약 8,000명 · 11.8분</span></div><div class="track"><em style="left:12px">줄 없음</em></div></div>
       </div>
       <p class="note">막대 길이: 가장 긴 줄(명). 문 폭 1.8~2.35m, 통과 속도 0.92~1.3명/초/m로 바꾸면 전원 퇴장은 11.8~29.9분 범위에서 움직이고, 화면은 이 범위를 함께 보여 줍니다.</p>
+    </div>
+  </section>
+
+  <section class="slide" aria-label="관객 화면">
+    <div class="inner two">
+      <div>
+        <h2>관객에게는 '내 자리에서 나가는 길'만 보여 줍니다</h2>
+        <ul class="points">
+          <li><b>모두에게 '가장 빠른 문'을 알려 주면 그 문이 막힙니다</b><span>그래서 구역마다 출구를 정하고, 모든 관객이 따른다고 두고 다시 계산했습니다.</span></li>
+          <li><b>절반만 따라도 효과가 있습니다</b><span>가장 긴 줄: 따르는 사람 30% 372명, 50% 317명, 70% 261명, 모두 191명.</span></li>
+          <li><b>좌석 구역별 QR로 바로 열립니다</b><span>설치 없이 휴대폰에서 배정 출구, 예상 대기, 역까지 걷는 시간을 봅니다.</span></li>
+        </ul>
+      </div>
+      <figure style="max-width:300px;justify-self:center"><img src="img/about/my.webp" alt="관객 화면: 19구역을 고르면 북쪽 2-2문으로 나가라는 안내와 예상 대기, 역까지 걷는 시간" width="520" height="1040" loading="lazy"></figure>
     </div>
   </section>
 
@@ -209,6 +245,7 @@
       <p class="lead">설치와 가입 없이 PC와 휴대폰 브라우저에서 계산합니다. 서버가 없어 운영비가 들지 않고, 좌석 수나 문 폭이 바뀌면 파일 몇 개만 고치면 됩니다.</p>
       <div class="go">
         <a class="main" href="index.html">시뮬레이터 열기</a>
+        <a href="my.html">관객 화면 보기</a>
         <a id="video-link" href="#" hidden>시연 영상 (1분)</a>
         <a href="https://github.com/D0nghyeon-Kang/kspo-dome-egress-simulator">소스 코드와 데이터</a>
       </div>
@@ -221,7 +258,7 @@
 <nav class="nav" id="nav" aria-label="슬라이드 넘기기">
   <a class="back" href="index.html">← 시뮬레이터</a>
   <div class="prog" aria-hidden="true"><i id="prog"></i></div>
-  <span class="count" id="count" aria-live="polite">1 / 8</span>
+  <span class="count" id="count" aria-live="polite">1 / 9</span>
   <button type="button" id="prev" aria-label="이전 장">←</button>
   <button type="button" id="next" aria-label="다음 장">→</button>
 </nav>

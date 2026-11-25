@@ -23,8 +23,8 @@ def callout(im, n, box_xy, lines, target, k=2):
 
 im = Image.open("/tmp/doc/img/hero3d.png").convert("RGB")
 callout(im, 1, (470, 140), ["시나리오를 누르면 바로 다시 재생", "기본·게이트 폐쇄·시차 퇴장·공연 배치"], (447, 161))
-callout(im, 2, (30, 372), ["기둥 높이 = 문 앞 줄 길이", "색: 원활·주의·혼잡"], (255, 400))
-callout(im, 3, (470, 204), ["가장 오래 기다리는 문", "동쪽 E-7 · 1분 35초"], (686, 268))
+callout(im, 2, (30, 372), ["기둥 높이 = 줄 선 인원", "색: 원활·주의·혼잡"], (255, 400))
+callout(im, 3, (470, 204), ["가장 오래 기다리는 문", "동쪽 2-3문 · 1분 35초"], (686, 268))
 im.save("/tmp/doc/img/hero3d_a.png")
 
 im = Image.open("/tmp/doc/img/hero2d.png").convert("RGB")

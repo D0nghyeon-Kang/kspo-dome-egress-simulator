@@ -39,6 +39,7 @@
 
 ```bash
 python3 -m model.make_real                       # 실제 좌석 입력 만들기 (data/raw/seats_exits_v1 → data/processed/real/)
+python3 model/assign.py                          # 구역별 출구 배정 다시 계산(assignment.json). 그 뒤 make_real을 한 번 더 돌려 S4에 반영
 python3 -m model.egress --data data/processed/real --scenario S0   # 실제 좌석 기준 계산
 python3 -m model.egress --data data/processed/real --scenario W180 # 문 폭 1.8m 민감도
 python3 model/make_sample.py                     # 임시 입력 파일 만들기 (data/processed/sample/)
@@ -51,7 +52,7 @@ python3 -m unittest model/test_egress.py -v      # 손계산 시험 T1~T4
 
 - **입력** (`--data` 폴더): `seats.csv`(구역ID, 층, 좌석수, 플로어여부, 판매여부), `links.csv`(출발점, 도착점, 길이_m, 폭_m, 종류, 메모), `params.json`(기준값·시나리오). `exits.csv`는 참고용.
 - **결과**: `summary.json`(전원·90% 퇴장 시간, 병목 상위 5, 외부 문별 인원, 사용한 기준값), `timeline.csv`(1분마다 선별 통과·대기 인원)
-- 시나리오 키: `제외_구역`(S16 같은 좌석 구역이나 F1 같은 플로어 블록 목록, 해당 구역 0명), `구역_인원`(구역 → 그 공연에서 앉은 인원), `플로어`(블록 → 좌석 수와 위치·크기. 공연마다 까는 의자석), `플로어_출구`(그 공연에서 플로어 관객이 쓸 수 있는 둘레 계단실), `관객_수`(`구역_인원`·`플로어` 인원을 먼저 채우고 나머지를 남은 좌석에 비례 배분), `닫는_문`(목록), `구역_출발_지연_분`(구역ID 앞부분 → 분), `동시_출발`, `premove_min`, `문_폭_m`(종류가 '문'인 선의 폭을 바꿈, 민감도용)
+- 시나리오 키: `제외_구역`(S16 같은 좌석 구역이나 F1 같은 플로어 블록 목록, 해당 구역 0명), `구역_인원`(구역 → 그 공연에서 앉은 인원), `플로어`(블록 → 좌석 수와 위치·크기. 공연마다 까는 의자석), `플로어_출구`(그 공연에서 플로어 관객이 쓸 수 있는 둘레 계단실), `플로어_인원`(플로어 관객 수를 직접 줄 때. 블록이 있으면 블록 좌석 수에 비례해 맞추고, 없으면 `플로어_기본경로`의 가정 경로로 2-1·2-3문에 절반씩), `구역_게이트`(구역 → 배정 게이트, `model/assign.py`가 만든 구역별 출구 배정 S4)와 `배정_따름_비율`, `관객_수`(`구역_인원`·`플로어` 인원을 먼저 채우고 나머지를 남은 좌석에 비례 배분), `닫는_문`(목록), `구역_출발_지연_분`(구역ID 앞부분 → 분), `동시_출발`, `premove_min`, `문_폭_m`(종류가 '문'인 선의 폭을 바꿈, 민감도용)
 - `data/processed/sample/`: **모두 임시값** (구조 확인용)
 - `data/processed/real/`: **실제 좌석 수 14,151석**(고정석. 플로어는 공연별 시나리오의 `플로어`로 넣음)과 도면 위치. 원본은 `data/raw/seats_exits_v1/`(이승원, 11/18)이며 고치지 않습니다. 모델ID↔원본ID는 `id_map.csv`.
   - 구역 → 출입구·계단 배정은 이승원 판독표(`data/raw/data_inputs_v2/zone_exit_links.csv`, 좌석배치도 각도 기준 추정)를 씁니다.
@@ -102,7 +103,7 @@ python3 -m unittest validation/test_compare.py validation/test_run_show.py -v   
 python3 validation/run_show.py 1127_조용필 --fetch --end "2026-11-27 21:40" --end-note "종료 시각의 근거" --uncertainty 5
 ```
 
-- `--fetch`는 팀 저장소에서 CSV를 받아 `data/raw/population/`에 둡니다. 파일을 이미 갖고 있으면 `--csv 파일`을 씁니다. 28·29일은 라벨만 `1128_조용필`·`1129_조용필`로 바꿉니다.
+- `--fetch`는 GitHub CLI(`gh`, 로그인 필요)로 팀 저장소 `main`의 CSV를 받아 `data/raw/population/`에 둡니다. `git pull`로 파일이 이미 있으면 `--fetch`를 빼고, 다른 곳에 있는 파일은 `--csv 파일`로 줍니다. 28·29일은 라벨만 `1128_조용필`·`1129_조용필`로 바꿉니다.
 - `--end`는 실제 종료 시각입니다(`validation/shows.json`에 저장). 빼면 인구가 줄기 시작한 시각으로 추정하고, 그때는 웹 자료를 갱신하지 않습니다.
 - 비교하는 조건은 셋입니다: 기본 `C1127`(0\~10분), 보정 `R1127`(0\~38분)의 균등·중간 집중. 종료 후 60분까지 누적 비율의 평균 차이(%p)를 로이킴 검증과 같은 방식으로 계산하고, 종료 시각을 ±`--uncertainty`분 옮겨도 결론이 같은지 셉니다.
 - 결과는 `results/validation/<공연>/`(`run_show.json`, `compare.csv`, `compare.png`)에 저장하고, 종료 시각이 확정이면 웹의 "계산과 실측 비교"(`web/data/validation.json`)에 조용필 탭이 추가됩니다.

@@ -167,25 +167,33 @@ export function doorShares(hops) {
   };
   return visit;
 }
-// [값, 무게] 목록에서 무게에 비례해 하나를 고른다
+// [값, 무게, ...] 목록에서 무게에 비례해 한 항목을 고른다
 function pickBy(pairs) {
   let total = 0;
   for (const p of pairs) total += p[1];
   let at = Math.random() * total;
-  for (const p of pairs) { at -= p[1]; if (at <= 0) return p[0]; }
-  return pairs.at(-1)?.[0];
+  for (const p of pairs) { at -= p[1]; if (at <= 0) return p; }
+  return pairs.at(-1);
 }
 
 // 공간 안을 움직이는 사람 입자. 좌석 구역에서 그 구역의 출발량에 비례해 생기고, 밖에 닿으면 사라진다.
 // 입자 수는 흐름의 상대적 크기를 보여 주는 표현이며 입자 하나가 한 사람은 아니다.
 // hops(계산 모델의 routes)를 주면 입자마다 모델대로 첫 출입구·계단과 나갈 문을 배정한다. 없으면 가장 가까운 출구로 간다.
-export function makeCrowd(space, max = 6000, hops = null) {
+// assigned({routesBy, zoneGate}: 모델의 구역별 출구 배정)를 주면 배정된 구역의 입자는 배정 게이트로 가는 길을 따른다
+// (배정을 따르는 비율이 1보다 작은 조건도 그림에서는 모두 따르는 것으로 그린다).
+export function makeCrowd(space, max = 6000, hops = null, assigned = null) {
   const { W, H, N, walk, exit, exitOf, jump, dist } = space, plan = space.plan;
   const x = new Float32Array(max), y = new Float32Array(max), tx = new Float32Array(max), ty = new Float32Array(max);
   const level = new Uint8Array(max), credit = new Map();
   // 입자별 갈 곳: via는 먼저 닿을 점(nears의 번호, 닿았거나 없으면 -1), goal은 나갈 문(goals의 번호, 없으면 -1 = 가장 가까운 출구)
   const via = new Int16Array(max), goal = new Int16Array(max);
   const nears = [], goals = [], nearAt = new Map(), goalAt = new Map(), sharesOf = hops && doorShares(hops), doorsFrom = new Map();
+  const sharesBy = Object.fromEntries(Object.entries(assigned?.routesBy ?? {}).map(([gate, route]) => [gate, doorShares(route)]));
+  const gateOf = (zone) => { // 구역ID에 맞는 가장 긴 접두어의 배정 게이트(없으면 "")
+    let best = "";
+    for (const prefix of Object.keys(assigned?.zoneGate ?? {})) if (zone?.startsWith(prefix) && prefix.length > best.length) best = prefix;
+    return best ? assigned.zoneGate[best] : "";
+  };
   const indexIn = (list, memo, id, make) => {
     if (!memo.has(id)) { const made = make(id); memo.set(id, made ? list.push(made) - 1 : -1); }
     return memo.get(id);
@@ -244,9 +252,9 @@ export function makeCrowd(space, max = 6000, hops = null) {
   function assign(i, source) {
     via[i] = goal[i] = -1;
     if (!sharesOf || !source.outs?.length) return;
-    const first = pickBy(source.outs);
-    if (!doorsFrom.has(first)) doorsFrom.set(first, [...sharesOf(first)]);
-    const door = pickBy(doorsFrom.get(first));
+    const [first, , zone] = pickBy(source.outs), gate = gateOf(zone), from = `${gate}|${first}`;
+    if (!doorsFrom.has(from)) doorsFrom.set(from, [...(sharesBy[gate] ?? sharesOf)(first)]);
+    const door = pickBy(doorsFrom.get(from))?.[0];
     via[i] = indexIn(nears, nearAt, first, space.fieldNear);
     goal[i] = door == null ? -1 : indexIn(goals, goalAt, door, space.fieldTo);
   }

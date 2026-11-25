@@ -197,10 +197,10 @@ export function sourceRates(paths, rates) {
   const groups = new Map();
   for (const p of paths) {
     if (!p.shape) continue;
-    const g = groups.get(p.group) ?? { shape: p.shape, rate: 0, outs: [] }; // outs: [[그 구역에서 처음 가는 점, 분당 인원], ...]
+    const g = groups.get(p.group) ?? { shape: p.shape, rate: 0, outs: [] }; // outs: [[그 구역에서 처음 가는 점, 분당 인원, 모델의 구역ID], ...]
     const rate = rates[p.key] ?? 0;
     g.rate += rate;
-    if (rate > 0) g.outs.push([p.key.split("|")[1], rate]);
+    if (rate > 0) g.outs.push([p.key.split("|")[1], rate, p.key.split("|")[0]]);
     groups.set(p.group, g);
   }
   return groups;
