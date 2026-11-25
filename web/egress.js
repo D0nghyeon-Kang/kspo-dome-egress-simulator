@@ -106,25 +106,65 @@ export function nextHops(net, closed, params) {
 
 // ---------------------------------------------------------------- 계산
 
+// 'S01~S15' → S01…S15
+function sectionsOf(spec) {
+  if (!spec.includes("~")) return new Set([spec]);
+  const [a, b] = spec.split("~").map((x) => Number(x.slice(1)));
+  const out = new Set();
+  for (let n = a; n <= b; n++) out.add(`S${String(n).padStart(2, "0")}`);
+  return out;
+}
+
+// 공연별 관객 배치 (model/egress.py _apply_audience와 같음)
+export function applyAudience(net, params, scenario) {
+  const excl = new Set(scenario["제외_구역"] ?? []);
+  const zones = Object.fromEntries(Object.entries(net.zones).map(([z, n]) => [z, excl.has(z.split("-")[1]) ? 0 : n]));
+  let fixed = 0;
+  const grouped = new Set();
+  for (const [spec, count] of Object.entries(scenario["구역군_인원"] ?? {})) {
+    const secs = sectionsOf(spec);
+    const members = Object.keys(zones).filter((z) => secs.has(z.split("-")[1]));
+    const tot = members.reduce((a, z) => a + zones[z], 0);
+    if (!tot) throw new Error(`구역군 ${spec}에 판매 좌석이 없습니다.`);
+    for (const z of members) zones[z] = (zones[z] * Number(count)) / tot;
+    members.forEach((z) => grouped.add(z));
+    fixed += Number(count);
+  }
+  const links = [...net.links];
+  const floorN = Number(scenario["플로어_인원"] ?? 0);
+  if (floorN) {
+    const fl = params["플로어"];
+    if (!fl) throw new Error("params에 '플로어' 경로 설정이 없습니다.");
+    const names = Object.keys(fl["구역"]);
+    for (const name of names) {
+      zones[name] = floorN / names.length;
+      links.push({ a: name, b: fl["구역"][name], length_m: Number(fl["길이_m"]), width_m: Number(fl["폭_m"]), kind: fl["종류"] ?? "평지" });
+      grouped.add(name);
+    }
+    fixed += floorN;
+  }
+  if (scenario["관객_수"] != null) {
+    const audience = Number(scenario["관객_수"]);
+    if (!Number.isSafeInteger(audience) || audience <= 0) throw new Error("실제 관객 수는 1명 이상의 정수로 입력하세요.");
+    const rest = Object.keys(zones).filter((z) => !grouped.has(z));
+    const tot = rest.reduce((a, z) => a + zones[z], 0);
+    const left = audience - fixed;
+    if (left < 0) throw new Error("구역군·플로어 인원의 합이 관객 수보다 많습니다.");
+    if (left > 0 && !tot) throw new Error("관객을 배정할 판매 좌석을 선택하세요.");
+    const k = tot ? left / tot : 0;
+    for (const z of rest) zones[z] = zones[z] * k;
+  }
+  return { zones, links };
+}
+
 export function simulate(net, params, scenario = {}, maxHours = 6) {
   if (scenario["문_폭_m"] != null) {
     // 확인 안 된 외부 문 폭을 바꿔 보는 민감도 시나리오: 종류가 '문'인 선의 폭을 모두 이 값으로
     const w = Number(scenario["문_폭_m"]);
     net = { zones: net.zones, links: net.links.map((l) => (l.kind === "문" ? { ...l, width_m: w } : l)) };
   }
-  if ((scenario["제외_구역"]?.length ?? 0) > 0 || scenario["관객_수"] != null) {
-    // 공연별 판매 구역: 구역ID 'Z2-S16-P2-C05'의 둘째 칸이 제외 목록이면 0명, 관객_수가 있으면 남은 좌석에 비례 배분
-    const excl = new Set(scenario["제외_구역"] ?? []);
-    let zones = Object.fromEntries(Object.entries(net.zones).map(([z, n]) => [z, excl.has(z.split("-")[1]) ? 0 : n]));
-    if (scenario["관객_수"] != null) {
-      const audience = Number(scenario["관객_수"]);
-      if (!Number.isSafeInteger(audience) || audience <= 0) throw new Error("실제 관객 수는 1명 이상의 정수로 입력하세요.");
-      const tot = Object.values(zones).reduce((a, b) => a + b, 0);
-      if (!tot) throw new Error("관객을 배정할 판매 좌석을 선택하세요.");
-      const k = audience / tot;
-      zones = Object.fromEntries(Object.entries(zones).map(([z, n]) => [z, n * k]));
-    }
-    net = { zones, links: net.links };
+  if ((scenario["제외_구역"]?.length ?? 0) > 0 || scenario["관객_수"] != null || Object.keys(scenario["구역군_인원"] ?? {}).length || Number(scenario["플로어_인원"] ?? 0)) {
+    net = applyAudience(net, params, scenario);
   }
   if (scenario["문_통과량"] != null) {
     // 문 통과량(명/초/m) 민감도: 0.92 경기장 관찰 평균 ~ 1.3 SFPE·IMO 최대

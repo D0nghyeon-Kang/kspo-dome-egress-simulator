@@ -172,30 +172,76 @@ class Result:
     door_out_by_step: dict[str, dict[int, float]] = field(default_factory=dict)  # 외부 문 → {스텝: 나간 인원}
 
 
+def _sections(spec: str) -> set[str]:
+    """'S01~S15' → {'S01', ..., 'S15'}; 'S05' → {'S05'}."""
+    if "~" not in spec:
+        return {spec}
+    a, b = spec.split("~")
+    return {f"S{n:02d}" for n in range(int(a[1:]), int(b[1:]) + 1)}
+
+
+def _apply_audience(net: Network, params: dict, scenario: dict) -> Network:
+    """공연별 관객 배치.
+    - 제외_구역: 구역ID 'Z2-S16-P2-C05'의 둘째 칸(S16)이 목록에 있으면 0명
+    - 구역군_인원: {'S01~S15': 2450} 처럼 묶음별 인원을 정하면 그 묶음 좌석에 비례 배분
+    - 플로어_인원: params['플로어']의 플로어 구역(게이트 홀로 바로 이어짐)에 똑같이 나눔
+    - 관객_수: 위에서 정하지 않은 나머지 판매 좌석에 (관객_수 - 정한 인원)을 비례 배분
+    """
+    excl = set(scenario.get("제외_구역", []))
+    zones = dict(net.zones)
+    for zone in zones:
+        section = zone.split("-", 2)
+        if len(section) > 1 and section[1] in excl:
+            zones[zone] = 0.0
+    fixed = 0.0
+    grouped: set[str] = set()
+    for spec, count in scenario.get("구역군_인원", {}).items():
+        secs = _sections(spec)
+        members = [z for z in zones if len(z.split("-", 2)) > 1 and z.split("-", 2)[1] in secs]
+        tot = sum(zones[z] for z in members)
+        if not tot:
+            raise ValueError(f"구역군 {spec}에 판매 좌석이 없습니다.")
+        for z in members:
+            zones[z] = zones[z] * float(count) / tot
+        grouped.update(members)
+        fixed += float(count)
+    links = list(net.links)
+    floor_n = float(scenario.get("플로어_인원", 0) or 0)
+    if floor_n:
+        fl = params.get("플로어")
+        if not fl:
+            raise ValueError("params에 '플로어' 경로 설정이 없습니다.")
+        names = list(fl["구역"])
+        for name in names:
+            zones[name] = floor_n / len(names)
+            links.append(Link(name, fl["구역"][name], float(fl["길이_m"]), float(fl["폭_m"]), fl.get("종류", "평지")))
+            grouped.add(name)
+        fixed += floor_n
+    if "관객_수" in scenario:
+        audience = float(scenario["관객_수"])
+        if not audience.is_integer() or audience <= 0:
+            raise ValueError("실제 관객 수는 1명 이상의 정수로 입력하세요.")
+        rest = [z for z in zones if z not in grouped]
+        tot = sum(zones[z] for z in rest)
+        left = audience - fixed
+        if left < 0:
+            raise ValueError("구역군·플로어 인원의 합이 관객 수보다 많습니다.")
+        if left > 0 and not tot:
+            raise ValueError("관객을 배정할 판매 좌석을 선택하세요.")
+        k = left / tot if tot else 0.0
+        for z in rest:
+            zones[z] = zones[z] * k
+    return Network(zones, links)
+
+
 def simulate(net: Network, params: dict, scenario: dict | None = None, max_hours: float = 6) -> Result:
     scenario = scenario or {}
     if "문_폭_m" in scenario:
         # 확인 안 된 외부 문 폭을 바꿔 보는 민감도 시나리오: 종류가 '문'인 선의 폭을 모두 이 값으로
         w = float(scenario["문_폭_m"])
         net = Network(net.zones, [Link(l.a, l.b, l.length_m, w, l.kind) if l.kind == "문" else l for l in net.links])
-    if scenario.get("제외_구역") or "관객_수" in scenario:
-        # 공연별 판매 구역: 구역ID 'Z2-S16-P2-C05'의 둘째 칸(S16)이 제외 목록이면 0명, 관객_수가 있으면 남은 좌석에 비례 배분
-        excl = set(scenario.get("제외_구역", []))
-        zones = dict(net.zones)
-        for zone in zones:
-            section = zone.split("-", 2)
-            if len(section) > 1 and section[1] in excl:
-                zones[zone] = 0.0
-        if "관객_수" in scenario:
-            audience = float(scenario["관객_수"])
-            if not audience.is_integer() or audience <= 0:
-                raise ValueError("실제 관객 수는 1명 이상의 정수로 입력하세요.")
-            tot = sum(zones.values())
-            if not tot:
-                raise ValueError("관객을 배정할 판매 좌석을 선택하세요.")
-            k = audience / tot
-            zones = {z: n * k for z, n in zones.items()}
-        net = Network(zones, net.links)
+    if scenario.get("제외_구역") or "관객_수" in scenario or scenario.get("구역군_인원") or scenario.get("플로어_인원"):
+        net = _apply_audience(net, params, scenario)
     if "문_통과량" in scenario:
         # 문 통과량(명/초/m) 민감도: 0.92 경기장 관찰 평균 ~ 1.3 SFPE·IMO 최대
         params = {**params, "specific_flow": {**params["specific_flow"], "문": float(scenario["문_통과량"])}}
