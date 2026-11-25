@@ -12,36 +12,60 @@
     :root { --navy: #1b2433; --primary: #4a6285; --line: #dde2e9; --soft: #f4f6f9; --ink: #1b2433; --muted: #5b6676; --ok: #3fa866; --mid: #e3ae18; --bad: #d64545; }
     * { box-sizing: border-box; min-width: 0; }
     body { margin: 0; font: 16px/1.6 "Noto Sans KR", system-ui, sans-serif; color: var(--ink); background: var(--soft); word-break: keep-all; }
-    main { max-width: 560px; margin: 0 auto; padding: 24px 18px 48px; }
-    h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; }
+    header { background: var(--navy); color: #fff; }
+    header .in { max-width: 560px; margin: 0 auto; padding: 28px 20px; }
+    header small { display: block; color: #a9c9e8; font-size: 12px; margin-bottom: 8px; }
+    main { max-width: 560px; margin: 0 auto; padding: 24px 20px 48px; }
+    h1 { font-size: 24px; line-height: 1.3; margin: 0; }
     .lead { color: var(--muted); margin: 0 0 20px; font-size: 15px; }
-    label { display: block; font-weight: 700; font-size: 15px; margin-bottom: 6px; }
-    select { width: 100%; min-height: 52px; font: inherit; font-size: 17px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); }
-    .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 22px 20px; margin-top: 16px; }
+    label { display: block; font-weight: 700; font-size: 14px; margin-bottom: 8px; }
+    select { width: 100%; min-height: 52px; font: inherit; font-size: 16px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 24px 20px; margin-top: 16px; text-align: center; }
     .card[hidden] { display: none; }
-    .gate { font-size: clamp(30px, 9vw, 40px); font-weight: 900; line-height: 1.15; margin: 2px 0 6px; letter-spacing: -0.02em; }
+    .ring { width: 200px; height: 200px; display: block; margin: 0 auto 8px; }
+    .ring text { font: 500 11px "Noto Sans KR", sans-serif; fill: #6b7482; text-anchor: middle; }
+    .ring .stage { fill: var(--primary); }
+    .ring circle.g { fill: #b8bfca; stroke: #fff; stroke-width: 4; transition: r .2s; }
+    .ring circle.g.on { fill: var(--primary); }
+    .ring text.on { font-weight: 700; font-size: 13px; fill: var(--navy); }
+    .gate { font-size: clamp(32px, 10vw, 40px); font-weight: 900; line-height: 1.15; margin: 4px 0 10px; letter-spacing: -0.02em; }
+    .lbl { font-size: 13px; color: var(--muted); }
     .why[hidden] { display: none; }
-    .why { display: inline-block; font-size: 13px; font-weight: 700; color: var(--primary); background: #e4eaf3; border-radius: 6px; padding: 2px 8px; }
-    .rows { display: grid; gap: 14px; margin-top: 18px; }
-    .row { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+    .why { display: inline-block; font-size: 14px; font-weight: 500; color: var(--primary); background: #e4eaf3; border-radius: 6px; padding: 4px 10px; }
+    .rows { display: grid; margin: 18px 0 0; text-align: left; }
+    .row { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 12px; border-top: 1px solid var(--line); padding: 14px 0; }
     .row dt { color: var(--muted); font-size: 14px; }
     .row dd { margin: 0; font-size: 16px; }
-    .row dd b { font-size: 18px; }
-    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
-    .dot.ok { background: var(--ok); } .dot.mid { background: var(--mid); } .dot.bad { background: var(--bad); }
+    .row dd b { font-size: 17px; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; border-radius: 999px; padding: 3px 10px; margin-bottom: 6px; }
+    .chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    .chip.ok { background: #e3f4ea; color: #2f8a52; } .chip.mid { background: #fbf1d3; color: #9a7409; } .chip.bad { background: #fbe3e3; color: var(--bad); }
+    .chip span { color: var(--ink); }
     .fine { font-size: 13px; color: var(--muted); margin-top: 18px; }
     .fine a { color: var(--primary); font-weight: 700; }
     :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
   </style>
 </head>
 <body>
+<header><div class="in">
+  <small>KSPO DOME · 공연 후 퇴장 안내</small>
+  <h1>공연이 끝나면,<br>내 자리에서 나가는 길</h1>
+</div></header>
 <main>
-  <h1>공연이 끝나면, 내 자리에서 나가는 길</h1>
   <p class="lead">KSPO DOME 좌석 구역을 고르면 나가실 출구와 덜 기다리는 시간을 알려 드립니다.</p>
   <label for="sec">내 좌석 구역</label>
   <select id="sec"><option value="">구역을 고르세요 (티켓에 적힌 구역 번호)</option></select>
 
   <section class="card" id="out" hidden aria-live="polite">
+    <svg class="ring" viewBox="0 0 240 240" role="img" aria-label="공연장 출구 위치">
+      <circle cx="120" cy="120" r="92" fill="#f4f6f9" stroke="#dde2e9" stroke-width="18"/>
+      <circle cx="120" cy="120" r="54" fill="#fff" stroke="#dde2e9" stroke-width="2"/>
+      <rect x="96" y="104" width="48" height="32" rx="4" fill="#e4eaf3"/><text class="stage" x="120" y="124">무대</text>
+      <circle class="g" data-g="G-2-2" cx="120" cy="22" r="9"/><text data-g="G-2-2" x="120" y="60">2-2문</text>
+      <circle class="g" data-g="G-2-1" cx="22" cy="120" r="9"/><text data-g="G-2-1" x="26" y="160">2-1문</text>
+      <circle class="g" data-g="G-2-3" cx="218" cy="120" r="9"/><text data-g="G-2-3" x="214" y="160">2-3문</text>
+    </svg>
+    <div class="lbl">나가실 출구</div>
     <div id="gate" class="gate"></div>
     <span id="why" class="why" hidden>혼잡을 나누려고 정한 출구예요</span>
     <dl class="rows">
@@ -127,12 +151,13 @@ const show = (id) => {
   const level = waitS < 30 ? "ok" : waitS < 120 ? "mid" : "bad";
   let calmAt = 0;
   for (let m = q.length - 1; m >= 0; m--) if ((q[m] ?? 0) >= 30) { calmAt = m + 1; break; }
-  $("gate").textContent = `${GATE[hall]}으로 나가세요`;
+  $("gate").textContent = GATE[hall];
+  document.querySelectorAll(".ring [data-g]").forEach((n) => { const on = n.dataset.g === hall; n.classList.toggle("on", on); if (n.tagName === "circle") n.setAttribute("r", on ? 14 : 9); });
   $("why").hidden = !assigned[id];
   const waitTxt = waitS >= 60 ? `${Math.round(waitS / 60)}분` : `${Math.max(10, Math.round(waitS / 10) * 10)}초`;
   $("wait").innerHTML = waitS < 15
-    ? `<span class="dot ok"></span>거의 기다리지 않아요`
-    : `<span class="dot ${level}"></span>출구 앞에서 <b>최대 ${waitTxt}</b> 정도 기다려요 (종료 후 ${peakMin}분 무렵이 가장 붐빔)`;
+    ? `<span class="chip ok"><span>원활 · 30초 미만</span></span><br>거의 기다리지 않아요`
+    : `<span class="chip ${level}"><span>${{ ok: "원활 · 30초 미만", mid: "주의 · 30초~2분", bad: "혼잡 · 2분 이상" }[level]}</span></span><br>출구 앞에서 <b>최대 ${waitTxt}</b> 정도 기다려요. 종료 후 ${peakMin}분 무렵이 가장 붐벼요`;
   // 줄이 1분 넘게 기다릴 만큼 길 때만 늦게 일어나기를 권합니다
   $("calm").innerHTML = waitS < 60
     ? "줄이 금방 줄어요. 바로 나가셔도 괜찮아요"
@@ -145,6 +170,7 @@ const show = (id) => {
   try { history.replaceState(null, "", `#${id}`); } catch {}
 };
 $("sec").addEventListener("change", (e) => show(e.target.value));
+addEventListener("hashchange", () => { const h = decodeURIComponent(location.hash.slice(1)); if (secs.has(h)) { $("sec").value = h; show(h); } });
 const start = decodeURIComponent(location.hash.slice(1));
 if (secs.has(start)) { $("sec").value = start; show(start); }
 </script>
