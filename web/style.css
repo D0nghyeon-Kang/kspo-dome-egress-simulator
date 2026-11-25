@@ -470,3 +470,16 @@ main .grid3 > .card:first-child { border-left: 0; padding-left: 0; }
 @media (max-width: 640px) { .subnav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .subnav a { flex: none; } .band { margin-top: 32px; } .band h3 { font-size: 19px; } }
 .ln.dash { height: 0; background: none; }
 .band + .card.plain, .band + .grid2 > .card.plain { border-top: 0; padding-top: 4px; }
+.band.first { margin-top: 8px; border-top: 0; padding-top: 0; }
+.band + .card { margin-top: 0; }
+
+/* 층별 출발 시간대 막대 */
+.depart { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.dep-row { display: grid; grid-template-columns: 2.5em minmax(0, 1fr); align-items: center; gap: 8px; margin: 6px 0; font-size: 13px; color: var(--muted); }
+.dep-track { position: relative; height: 14px; background: var(--soft); border-radius: 7px; }
+.dep-track i { position: absolute; top: 0; bottom: 0; border-radius: 7px; background: var(--primary); transition: left .2s, width .2s; }
+#dep3 { background: var(--chart, #3f7fbf); }
+.dep-axis { position: relative; height: 16px; margin-left: calc(2.5em + 8px); font-size: 11px; color: var(--muted); }
+.dep-axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.dep-axis span:first-child { transform: none; } .dep-axis span:last-child { transform: translateX(-100%); }
+@media (prefers-reduced-motion: reduce) { .dep-track i { transition: none; } }

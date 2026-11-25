@@ -48,7 +48,7 @@ $("truth-link").addEventListener("click", (e) => {
   if (!e.target.closest("a")) return;
   e.preventDefault();
   showTab("compare");
-  requestAnimationFrame(() => $("truth").scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" }));
+  requestAnimationFrame(() => $("band-truth").scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" }));
 });
 document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.go)));
 
@@ -264,6 +264,16 @@ function updateSummary() {
   $("s-doors").textContent = state.closed.size ? [...state.closed].join(", ") : "없음";
   $("s-delay").textContent = delayText(Number($("delay2").value), Number($("delay3").value));
   $("pre-range").textContent = `${$("pre0").value}~${$("pre1").value}`;
+  drawDepart();
+}
+function drawDepart() {
+  const p0 = Number($("pre0").value) || 0, p1 = Number($("pre1").value) || 0;
+  const d2 = Number($("delay2").value) || 0, d3 = Number($("delay3").value) || 0;
+  const end = Math.max(p1 + Math.max(d2, d3), 10);
+  const span = Math.ceil(end / 10) * 10;
+  const pct = (v) => `${(v / span) * 100}%`;
+  for (const [id, d] of [["dep2", d2], ["dep3", d3]]) { $(id).style.left = pct(d + p0); $(id).style.width = pct(Math.max(p1 - p0, 0.5)); }
+  $("dep-axis").innerHTML = Array.from({ length: span / 10 + 1 }, (_, i) => `<span style="left:${pct(i * 10)}">${i * 10}분</span>`).join("");
 }
 ["audience", "floor-n", "delay2", "delay3", "pre0", "pre1"].forEach((id) => $(id).addEventListener("input", updateSummary));
 
@@ -777,7 +787,7 @@ function renderCompare() {
       const change = r.name === "S0" ? "기준값" : `${d >= 0 ? "+" : "−"}${Math.abs(d / 60).toFixed(1)}분`;
       const pick = ["A", "B"].map((k) => `<button type="button" class="ab ${state.ab[k] === r.name ? "on" : ""}" data-ab="${k}" data-sc="${r.name}" aria-pressed="${state.ab[k] === r.name}">${k}</button>`).join("");
       const tag = r.name === "S0" ? ' <span class="tag">기준</span>' : "";
-      return `<tr class="${state.ab.A === r.name || state.ab.B === r.name ? "picked" : ""}"><td class="ab-cell">${pick}</td><td><b>${r.name === "현재" ? "" : r.name + " "}${scTitle(r.name)}</b>${tag}<br><small>${esc(r.sc["설명"] ?? "")}</small></td><td>${esc(condText(r.sc))}</td><td>${fmtMin(r.res.finishS)}</td><td>${fmtMin(r.res.t90S)}</td><td><i class="dot ${level(r.maxW)}"></i>${fmtWait(r.maxW)}</td><td>${num(r.maxQ)}명</td><td class="${d > 0 && r.name !== "S0" ? "worse" : ""}">${change}</td></tr>`;
+      return `<tr class="${state.ab.A === r.name || state.ab.B === r.name ? "picked" : ""}"><td class="ab-cell">${pick}</td><td><b>${scTitle(r.name)}</b>${tag}<br><small>${esc(r.sc["설명"] ?? "")}</small></td><td>${esc(condText(r.sc))}</td><td>${fmtMin(r.res.finishS)}</td><td>${fmtMin(r.res.t90S)}</td><td><i class="dot ${level(r.maxW)}"></i>${fmtWait(r.maxW)}</td><td>${num(r.maxQ)}명</td><td class="${d > 0 && r.name !== "S0" ? "worse" : ""}">${change}</td></tr>`;
     })
     .join("");
   renderAB();
@@ -797,7 +807,7 @@ function miniPlan(r) {
 
 function renderAB() {
   const A = state.runs[state.ab.A], B = state.runs[state.ab.B];
-  const panel = (k, r) => `<h3><i class="letter">${k}</i>${r.name === "현재" ? "" : r.name + " "}${scTitle(r.name)}</h3>${miniPlan(r)}<div class="grid2 mini"><div class="cell"><span>전원 퇴장</span><b>${fmtMin(r.res.finishS)}</b></div><div class="cell"><span>최대 대기</span><b>${fmtWait(r.maxW)}</b></div></div>`;
+  const panel = (k, r) => `<h3><i class="letter">${k}</i>${scTitle(r.name)}</h3>${miniPlan(r)}<div class="grid2 mini"><div class="cell"><span>전원 퇴장</span><b>${fmtMin(r.res.finishS)}</b></div><div class="cell"><span>최대 대기</span><b>${fmtWait(r.maxW)}</b></div></div>`;
   $("ab-a").innerHTML = panel("A", A);
   $("ab-b").innerHTML = panel("B", B);
   const rows = [
@@ -823,7 +833,7 @@ function renderRange(params) {
   $("range").tHead.innerHTML = `<tr><th rowspan="2">상황</th>${WIDTHS.map((w) => `<th colspan="${FLOWS.length}" class="grp">문 폭 ${w}m</th>`).join("")}<th rowspan="2">범위</th></tr><tr>${cols.map(([, f]) => `<th class="sub-h">${f}명</th>`).join("")}</tr>`;
   const names = Object.keys(state.runs);
   const results = {};
-  $("range").tBodies[0].innerHTML = names.map((n) => `<tr data-n="${n}"><td>${n === "현재" ? "현재 입력" : `${n} ${scTitle(n)}`}</td>${cols.map(() => "<td>…</td>").join("")}<td>…</td></tr>`).join("");
+  $("range").tBodies[0].innerHTML = names.map((n) => `<tr data-n="${n}"><td>${scTitle(n)}</td>${cols.map(() => "<td>…</td>").join("")}<td>…</td></tr>`).join("");
   $("range-note").textContent = "계산 중…";
   let i = 0;
   const step = () => {
@@ -841,7 +851,7 @@ function renderRange(params) {
     const vals = cols.map(([w, f]) => simulate(state.net, params, { ...sc, 문_폭_m: w, 문_통과량: f }).finishS / 60);
     results[n] = vals;
     const tr = $("range").tBodies[0].querySelector(`tr[data-n="${n}"]`);
-    tr.innerHTML = `<td>${n === "현재" ? "현재 입력" : `${n} ${scTitle(n)}`}</td>${vals.map((v, k) => `<td class="${k === 0 ? "base" : ""}">${v.toFixed(1)}</td>`).join("")}<td><b>${Math.min(...vals).toFixed(1)}~${Math.max(...vals).toFixed(1)}분</b></td>`;
+    tr.innerHTML = `<td>${scTitle(n)}</td>${vals.map((v, k) => `<td class="${k === 0 ? "base" : ""}">${v.toFixed(1)}</td>`).join("")}<td><b>${Math.min(...vals).toFixed(1)}~${Math.max(...vals).toFixed(1)}분</b></td>`;
     setTimeout(step, 0);
   };
   setTimeout(step, 0);
@@ -867,7 +877,7 @@ function renderFollow(params) {
 
 // ---------------------------------------------------------------- ④ 보고서
 function fillReportSelects() {
-  const opts = Object.keys(state.runs).map((n) => `<option value="${n}">${n === "현재" ? "현재 입력 (사용자 조건)" : `${n} ${scTitle(n)}`}</option>`).join("");
+  const opts = Object.keys(state.runs).map((n) => `<option value="${n}">${scTitle(n)}</option>`).join("");
   const keep = [$("rep-base").value, $("rep-cmp").value];
   $("rep-base").innerHTML = opts;
   $("rep-cmp").innerHTML = opts;
@@ -881,7 +891,7 @@ function renderReport() {
   const base = state.runs[$("rep-base").value] ?? state.runs.S0;
   const cmp = state.runs[$("rep-cmp").value] ?? state.last;
   const today = new Date().toLocaleDateString("sv-SE"); // 사용자 지역 날짜(YYYY-MM-DD)
-  const label = (r) => (r.name === "현재" ? "현재 입력" : `${r.name} ${scTitle(r.name)}`);
+  const label = (r) => scTitle(r.name);
   const top = cmp.summary["병목_상위5"];
   const kpi = kpiCards(cmp).map(([t, v, u]) => `<div class="cell"><span>${t}</span><b>${v}</b> ${u}</div>`).join("");
   const metric = (t, a, b, f, u) => {
@@ -889,7 +899,7 @@ function renderReport() {
     return `<tr><td>${t}</td><td>${f(a)}</td><td>${f(b)}</td><td>${d > 0 ? "+" : d < 0 ? "−" : "±"}${f(Math.abs(d))}${u}</td></tr>`;
   };
   const m1 = (v) => (v / 60).toFixed(1);
-  const cmpTable = `<table class="tbl"><thead><tr><th>지표</th><th>${esc(base.name)}</th><th>${esc(cmp.name)}</th><th>변화</th></tr></thead><tbody>
+  const cmpTable = `<table class="tbl"><thead><tr><th>지표</th><th>${esc(label(base))}</th><th>${esc(label(cmp))}</th><th>변화</th></tr></thead><tbody>
     ${metric("전원 퇴장(분)", base.res.finishS, cmp.res.finishS, m1, "분")}
     ${metric("90% 퇴장(분)", base.res.t90S, cmp.res.t90S, m1, "분")}
     ${metric("최대 대기(초)", base.maxW, cmp.maxW, (v) => num(v), "초")}
@@ -909,7 +919,7 @@ function renderReport() {
     <div class="kpis4">${kpi}</div>
     <div class="two">
       <div><h4>병목 지도 (${esc(label(cmp))})</h4>${miniPlan(cmp)}<p class="legend"><span><i class="sw ok"></i>원활</span> <span><i class="sw mid"></i>주의</span> <span><i class="sw bad"></i>혼잡</span> <span><i class="sw shut"></i>폐쇄</span></p></div>
-      <div><h4>시나리오 비교 (${esc(base.name)} 기준)</h4>${cmpTable}</div>
+      <div><h4>시나리오 비교 (${esc(label(base))} 기준)</h4>${cmpTable}</div>
     </div>
     <h4>주요 분석 결과</h4>
     <table class="tbl kv"><tbody>
@@ -939,7 +949,7 @@ new ResizeObserver(fitA4).observe(document.querySelector(".a4-wrap"));
 // ---------------------------------------------------------------- 실제 공연과 맞춰 보기
 async function renderTruth() {
   const v = await loadText("data/validation.json").then(JSON.parse).catch(() => null);
-  if (!v?.공연?.length) { $("truth").hidden = true; return; }
+  if (!v?.공연?.length) { $("truth").hidden = true; $("band-truth").hidden = true; return; }
   // 공연(가수)별로 묶습니다. 라벨 "1121_로이킴" → 날짜 11/21, 이름 로이킴
   const groups = {};
   for (const s of v.공연) {

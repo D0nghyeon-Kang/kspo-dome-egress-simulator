@@ -73,6 +73,12 @@
               <p class="lbl">3층 객석 (S23~S52 · BOX)</p>
               <p class="inline">종료 후 <input type="number" id="delay3" min="0" step="1" value="0"> 분 뒤 퇴장 시작</p>
               <p class="hint">시차가 0분이어도 관객은 종료 후 <span id="pre-range">0~10</span>분에 걸쳐 나눠서 일어납니다.</p>
+              <div class="depart" aria-label="층별로 자리에서 일어나는 시간대">
+                <p class="lbl">자리에서 일어나는 시간대</p>
+                <div class="dep-row"><span>2층</span><div class="dep-track"><i id="dep2"></i></div></div>
+                <div class="dep-row"><span>3층</span><div class="dep-track"><i id="dep3"></i></div></div>
+                <div class="dep-axis" id="dep-axis"></div>
+              </div>
             </div>
           </div>
 
@@ -232,16 +238,19 @@
         <div class="page-head">
           <div><h2>③ 시나리오 비교</h2><p class="sub">미리 준비한 네 가지 상황과 방금 넣은 조건을 나란히 봅니다.</p></div>
         </div>
+        <nav class="subnav" aria-label="비교 안에서 이동"><a href="#band-cmp">상황별 비교</a><a href="#band-ab">두 상황 맞대 보기</a><a href="#band-range">결과가 흔들리는 범위</a><a href="#band-truth">실제 공연과 비교</a></nav>
+        <header class="band first" id="band-cmp"><h3>상황별 비교</h3><p>게이트를 닫거나, 늦게 내보내거나, 출구를 정해 주면 무엇이 달라지는지 한 표로 봅니다.</p></header>
         <div class="card">
-          <h3>시나리오 비교표</h3>
-          <div class="tbl-scroll"><table id="compare" class="tbl"><thead><tr><th>상세 비교</th><th>시나리오</th><th>운영 조건</th><th>전원 퇴장</th><th>90% 퇴장</th><th>최대 대기 시간</th><th>최대 대기 인원</th><th>S0 대비 변화</th></tr></thead><tbody></tbody></table></div>
+          <div class="tbl-scroll"><table id="compare" class="tbl"><thead><tr><th>상세 비교</th><th>시나리오</th><th>운영 조건</th><th>전원 퇴장</th><th>90% 퇴장</th><th>최대 대기 시간</th><th>최대 대기 인원</th><th>기본 운영 대비</th></tr></thead><tbody></tbody></table></div>
           <p class="hint">A와 B를 눌러 아래에서 두 상황을 맞대 봅니다.</p>
         </div>
+        <header class="band" id="band-ab"><h3>두 상황 맞대 보기</h3><p>표에서 A와 B를 고르면 평면도와 핵심 숫자를 나란히 놓습니다.</p></header>
         <div class="grid-ab">
           <div class="card" id="ab-a"></div>
           <div class="card" id="ab-diff"></div>
           <div class="card" id="ab-b"></div>
         </div>
+        <header class="band" id="band-range"><h3>결과가 흔들리는 범위</h3><p>확인되지 않은 문 폭과, 안내를 따르는 관객 비율을 바꿔 다시 계산했습니다.</p></header>
         <div class="card">
           <h3>문 폭과 통과 속도를 바꾸면</h3>
           <p class="sub">외부 문 폭은 도면에 적혀 있지 않아 추정값입니다. 문 폭과 1m당 통과 인원을 바꿔 다시 계산한 전원 퇴장 시간(분)입니다. 진한 칸이 기본값입니다.</p>
@@ -250,12 +259,12 @@
         </div>
         <div class="card" id="follow" hidden>
           <h3>출구 배정을 일부만 따르면</h3>
-          <p class="sub">구역별 출구 배정(S4)을 관객이 모두 따르지는 않습니다. 따르는 비율을 바꿔 가장 긴 줄과 대기를 다시 계산했습니다. 따르지 않은 관객은 가까운 게이트로 갑니다.</p>
+          <p class="sub">구역별 출구 배정을 관객이 모두 따르지는 않습니다. 따르는 비율을 바꿔 가장 긴 줄과 대기를 다시 계산했습니다. 따르지 않은 관객은 가까운 게이트로 갑니다.</p>
           <div class="follow-rows" id="follow-rows"></div>
           <p class="hint" id="follow-note"></p>
         </div>
+        <header class="band" id="band-truth"><h3>실제 공연과 비교</h3><p>계산이 현실과 얼마나 맞는지, 직접 모은 공원 인구로 확인했습니다.</p></header>
         <div class="card plain" id="truth">
-          <h3>실제 공연과 맞춰 보기</h3>
           <p class="sub" id="truth-sub">로이킴 공연(11/21·22)이 끝난 뒤 올림픽공원 인구가 줄어든 모습을 5분마다 직접 모아, 계산과 겹쳐 봤습니다.</p>
           <div class="truth-tabs" id="truth-tabs" role="group" aria-label="공연 고르기" hidden></div>
           <div class="truth-body">
