@@ -172,30 +172,109 @@ class Result:
     door_out_by_step: dict[str, dict[int, float]] = field(default_factory=dict)  # 외부 문 → {스텝: 나간 인원}
 
 
+def departure_weights(steps: int, profile: str) -> list[float]:
+    """Uniform-step multipliers. Integrate the triangular distribution over each step."""
+    if profile == "uniform":
+        return [1.0] * steps
+    if profile != "centered":
+        raise ValueError(f"알 수 없는 출발 분포: {profile}")
+
+    def cdf(x):
+        return 2 * x * x if x <= 0.5 else 1 - 2 * (1 - x) ** 2
+
+    return [steps * (cdf((i + 1) / steps) - cdf(i / steps)) for i in range(steps)]
+
+
+FLOOR_GRID = 3  # 플로어 블록을 가로·세로 몇 칸으로 나눠 칸마다 출구까지 거리를 잴지
+FLOOR_AISLE_M = (20.0, 4.0)  # [가정 F] 플로어 블록 → 출구까지 평지 통로의 길이·폭(m). 블록 위치가 있으면 길이는 실제 거리로 잰다
+
+
+def show_layout(net: Network, scenario: dict, params: dict | None = None) -> Network:
+    """공연별 좌석 배치를 구역 인원과 선에 반영합니다.
+
+    - 제외_구역: 구역ID 'Z2-S16-P2-C05'의 둘째 칸(S16)이 목록에 있으면 0명. 플로어 블록 이름(F1)도 쓸 수 있습니다.
+    - 구역_인원 {구역: 명}: 그 공연에서 해당 구역에 앉은 인원. 구역 안의 출입구별 배분 비율은 seats.csv를 따릅니다.
+    - 플로어 {블록: {"좌석": 명, "위치": [동쪽 m, 북쪽 m]}}: 공연마다 까는 플로어 의자석. 플로어는 넓게 트인 공간이라
+      한 점에 모으지 않고, 블록 위치에서 쓸 수 있는 둘레 출구(플로어_출구, 없으면 params의 floor_exits 전부)마다
+      실제 거리(+객석 아래 통로 floor_tunnel_m)만큼의 길을 놓습니다. 어느 출구로 갈지는 다른 구역과 같은 규칙
+      (밖까지 가장 짧은 길, 거의 같으면 통과 가능 인원에 비례)으로 정해집니다. 구역 이름은 'Z1-블록-FX'.
+      "위치" 대신 "출구": 점 하나만 주면 그 점으로 가는 통로 하나만 놓습니다(구역 이름 'Z1-블록-출구').
+    - 관객_수: 구역_인원·플로어로 정한 인원을 먼저 채우고, 남은 인원을 나머지 판매 좌석에 좌석 수 비례로 나눕니다.
+      (정한 인원보다 관객 수가 적으면 정한 인원을 같은 비율로 줄입니다.)
+    """
+    excl = set(scenario.get("제외_구역", []))
+    zones = dict(net.zones)
+    links = net.links
+    for zone in zones:
+        section = zone.split("-", 2)
+        if len(section) > 1 and section[1] in excl:
+            zones[zone] = 0.0
+    fixed: set[str] = set()
+    for section, people in scenario.get("구역_인원", {}).items():
+        members = [z for z in net.zones if z.split("-", 2)[1:2] == [section]]
+        if not members:
+            raise ValueError(f"구역_인원의 {section} 구역이 좌석 자료에 없습니다.")
+        if section in excl:
+            continue
+        seats = sum(net.zones[z] for z in members)
+        for z in members:
+            zones[z] = float(people) * (net.zones[z] / seats if seats else 1 / len(members))
+        fixed.update(members)
+    if scenario.get("플로어"):
+        nodes = {n for link in net.links for n in (link.a, link.b)}
+        links = list(net.links)
+        exits = (params or {}).get("floor_exits", {})
+        tunnel = float((params or {}).get("floor_tunnel_m", 0.0))
+        for block, spec in scenario["플로어"].items():
+            if block in excl:
+                continue
+            if "위치" in spec:
+                # 블록 크기가 있으면 칸으로 나눠, 칸마다 자기 위치에서 출구까지의 거리를 잰다(같은 블록 안에서도 갈 곳이 갈림)
+                width, depth = spec.get("크기", (0.0, 0.0))
+                n = FLOOR_GRID if width or depth else 1
+                for i in range(n):
+                    for j in range(n):
+                        zone = f"Z1-{block}-FX{i}{j}" if n > 1 else f"Z1-{block}-FX"
+                        x = spec["위치"][0] + ((i + .5) / n - .5) * width
+                        y = spec["위치"][1] + ((j + .5) / n - .5) * depth
+                        for exit_ in scenario.get("플로어_출구") or list(exits):
+                            if exit_ not in nodes or exit_ not in exits:
+                                raise ValueError(f"플로어 출구 {exit_}가 연결망에 없습니다.")
+                            dx, dy = exits[exit_][0] - x, exits[exit_][1] - y
+                            links.append(Link(zone, exit_, math.sqrt(dx * dx + dy * dy) + tunnel, FLOOR_AISLE_M[1], "평지"))
+                        zones[zone] = float(spec["좌석"]) / (n * n)
+                        fixed.add(zone)
+            else:
+                if spec["출구"] not in nodes:
+                    raise ValueError(f"플로어 {block}의 출구 {spec['출구']}가 연결망에 없습니다.")
+                zone = f"Z1-{block}-{spec['출구']}"
+                links.append(Link(zone, spec["출구"], FLOOR_AISLE_M[0], FLOOR_AISLE_M[1], "평지"))
+                zones[zone] = float(spec["좌석"])
+                fixed.add(zone)
+    if "관객_수" in scenario:
+        audience = float(scenario["관객_수"])
+        if not audience.is_integer() or audience <= 0:
+            raise ValueError("실제 관객 수는 1명 이상의 정수로 입력하세요.")
+        held = sum(zones[z] for z in fixed)
+        rest = sum(n for z, n in zones.items() if z not in fixed)
+        if not held + rest:
+            raise ValueError("관객을 배정할 판매 좌석을 선택하세요.")
+        if audience <= held or not rest:
+            k_fixed, k_rest = audience / held, 0.0
+        else:
+            k_fixed, k_rest = 1.0, (audience - held) / rest
+        zones = {z: n * (k_fixed if z in fixed else k_rest) for z, n in zones.items()}
+    return Network(zones, links)
+
+
 def simulate(net: Network, params: dict, scenario: dict | None = None, max_hours: float = 6) -> Result:
     scenario = scenario or {}
     if "문_폭_m" in scenario:
         # 확인 안 된 외부 문 폭을 바꿔 보는 민감도 시나리오: 종류가 '문'인 선의 폭을 모두 이 값으로
         w = float(scenario["문_폭_m"])
         net = Network(net.zones, [Link(l.a, l.b, l.length_m, w, l.kind) if l.kind == "문" else l for l in net.links])
-    if scenario.get("제외_구역") or "관객_수" in scenario:
-        # 공연별 판매 구역: 구역ID 'Z2-S16-P2-C05'의 둘째 칸(S16)이 제외 목록이면 0명, 관객_수가 있으면 남은 좌석에 비례 배분
-        excl = set(scenario.get("제외_구역", []))
-        zones = dict(net.zones)
-        for zone in zones:
-            section = zone.split("-", 2)
-            if len(section) > 1 and section[1] in excl:
-                zones[zone] = 0.0
-        if "관객_수" in scenario:
-            audience = float(scenario["관객_수"])
-            if not audience.is_integer() or audience <= 0:
-                raise ValueError("실제 관객 수는 1명 이상의 정수로 입력하세요.")
-            tot = sum(zones.values())
-            if not tot:
-                raise ValueError("관객을 배정할 판매 좌석을 선택하세요.")
-            k = audience / tot
-            zones = {z: n * k for z, n in zones.items()}
-        net = Network(zones, net.links)
+    if any(scenario.get(k) for k in ("제외_구역", "구역_인원", "플로어")) or "관객_수" in scenario:
+        net = show_layout(net, scenario, params)
     if "문_통과량" in scenario:
         # 문 통과량(명/초/m) 민감도: 0.92 경기장 관찰 평균 ~ 1.3 SFPE·IMO 최대
         params = {**params, "specific_flow": {**params["specific_flow"], "문": float(scenario["문_통과량"])}}
@@ -216,17 +295,21 @@ def simulate(net: Network, params: dict, scenario: dict | None = None, max_hours
     def travel_steps(link: Link) -> int:
         return max(1, math.ceil(link.length_m / params["speed_mps"][link.kind] / dt))
 
-    # 출발 일정: 구역 인원을 premove 구간에 고르게 나눔 (+ 시나리오 구역 지연)
+    # 구역별 출발 시차는 분포의 모양과 총인원을 보존한다.
     p0, p1 = (0, 0) if scenario.get("동시_출발") else scenario.get("premove_min", params["premove_min"])
+    if not 0 <= p0 <= p1:
+        raise ValueError("출발 범위는 0 이상이고 시작이 끝보다 늦을 수 없습니다.")
+    n_steps = max(1, round(60 * (p1 - p0) / dt))
+    weights = departure_weights(n_steps, scenario.get("premove_profile", "uniform"))
     departures: dict[int, list[tuple[str, float]]] = defaultdict(list)
     for zone, people in net.zones.items():
         if people <= 0:
             continue
         delay_s = 60 * sum(v for prefix, v in zone_delay_min.items() if zone.startswith(prefix))
-        start, end = delay_s + 60 * p0, delay_s + 60 * p1
-        n_steps = max(1, round((end - start) / dt))
-        for i in range(n_steps):
-            departures[int(round(start / dt)) + i].append((zone, people / n_steps))
+        first_step = int(round((delay_s + 60 * p0) / dt))
+        per_step = people / n_steps
+        for i, weight in enumerate(weights):
+            departures[first_step + i].append((zone, per_step * weight))
 
     # 상태: 선(방향 포함)별 FIFO 줄, 도착 예정
     queues: dict[tuple[str, str], float] = defaultdict(float)  # 선(방향) → 줄 선 인원
@@ -276,9 +359,10 @@ def simulate(net: Network, params: dict, scenario: dict | None = None, max_hours
             passed_minute[pair] += take
         done += out_now
         out_by_step.append(done)
-        # 4) 1분마다 기록
-        if (step + 1) * dt % 60 == 0:
-            minute = int((step + 1) * dt // 60)
+        finished = done >= total - 1e-6 and not departures and not arrivals and not any(q > 1e-6 for q in queues.values())
+        # 마지막 1분 미만도 해당 분의 통과량에 포함한다.
+        if (step + 1) * dt % 60 == 0 or finished:
+            minute = math.ceil((step + 1) * dt / 60)
             for pair in set(passed_minute) | {p for p, q in queues.items() if q > 1e-9}:
                 timeline.append(
                     {
@@ -289,7 +373,7 @@ def simulate(net: Network, params: dict, scenario: dict | None = None, max_hours
                     }
                 )
             passed_minute.clear()
-        if done >= total - 1e-6 and not departures and not any(q > 1e-6 for q in queues.values()) and not arrivals:
+        if finished:
             break
     else:
         raise RuntimeError(f"{max_hours}시간 안에 퇴장이 끝나지 않았습니다. 폭이 0인 선이 있는지 확인하세요.")
@@ -320,6 +404,8 @@ def summarize(res: Result, params: dict, scenario_name: str, scenario: dict) -> 
     top = sorted(res.max_wait_s.items(), key=lambda kv: kv[1], reverse=True)[:5]
     settings = {k: params[k] for k in ("dt_s", "specific_flow", "boundary_m", "speed_mps", "premove_min")}
     settings["premove_min"] = [0, 0] if scenario.get("동시_출발") else scenario.get("premove_min", params["premove_min"])
+    if "premove_profile" in scenario:
+        settings["premove_profile"] = scenario["premove_profile"]
     if "문_통과량" in scenario:
         settings["specific_flow"] = {**params["specific_flow"], "문": float(scenario["문_통과량"])}
     return {

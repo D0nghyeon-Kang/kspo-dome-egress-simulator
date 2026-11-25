@@ -47,7 +47,7 @@
               </label>
               <p class="hint" id="preset-note" hidden></p>
               <div class="row-box">
-                <span class="pill muted" title="플로어 인원·동선은 기관 확인 중이라 아직 계산에 넣지 않습니다">플로어 (1층) · 확인 중</span>
+                <span class="pill muted" id="floor-pill" title="플로어는 공연마다 까는 의자석입니다. 좌석 수는 공연 배치에서, 게이트로 가는 경로와 폭은 가정값입니다">플로어 없음</span>
                 <input type="number" id="audience" min="1" step="1" aria-label="실제 관객 수 (선택)" placeholder="실제 관객 수 (선택)">
               </div>
               <p class="hint">비워 두면 판매한 좌석이 모두 찬 것으로 계산합니다.</p>
@@ -69,6 +69,9 @@
               <p class="lbl">3층 객석 (S23~S52 · BOX)</p>
               <p class="inline">종료 후 <input type="number" id="delay3" min="0" step="1" value="0"> 분 뒤 퇴장 시작</p>
               <p class="hint">시차가 0분이어도 관객은 종료 후 <span id="pre-range">0~10</span>분에 걸쳐 나눠서 일어납니다.</p>
+              <label class="field">출발 분포
+                <select id="departure-profile"><option value="uniform">균등 출발</option><option value="centered">중간 집중 (대칭 삼각분포)</option></select>
+              </label>
             </div>
           </div>
 
@@ -82,12 +85,12 @@
               </div>
             </div>
             <div class="card-head">
-              <p class="sub">구역을 누르면 판매와 미판매가 바뀝니다.</p>
+              <p class="sub">구역이나 플로어 블록을 누르면 판매와 미판매가 바뀝니다.</p>
               <div><button type="button" class="ghost sm" id="sel-all">전체 선택</button> <button type="button" class="ghost sm" id="sel-none">전체 해제</button></div>
             </div>
             <svg id="seat-map" viewBox="0 0 640 520" role="group" aria-label="좌석 배치도"></svg>
-            <p class="legend"><span><i class="sw sold"></i>판매 구역</span> <span><i class="sw unsold"></i>미판매 구역</span> <span><i class="sw floorc"></i>플로어(확인 중)</span></p>
-            <p class="hint">좌석 수는 기관 좌석배치도 기준입니다. 전체 14,151석.</p>
+            <p class="legend"><span><i class="sw sold"></i>판매 구역</span> <span><i class="sw unsold"></i>미판매 구역</span> <span><i class="sw floorc"></i>플로어(공연마다 까는 의자석)</span></p>
+            <p class="hint" id="seat-hint">좌석 수는 기관 좌석배치도 기준입니다. 전체 14,151석.</p>
           </div>
 
           <details class="card">
@@ -129,17 +132,27 @@
         <div class="hero card" id="hero">
           <div class="hero-map">
             <div class="sc-tabs" id="sc-tabs" role="tablist" aria-label="상황 고르기"></div>
-            <div class="view-toggle" role="group" aria-label="보기 방식">
-              <button type="button" data-view="plan" class="on" aria-pressed="true">평면도</button>
-              <button type="button" data-view="3d" aria-pressed="false">3D</button>
+            <div class="map-tools">
+              <label><input type="checkbox" id="show-flow" checked> 퇴장 흐름</label>
+              <div class="view-toggle" role="group" aria-label="보기 방식">
+                <button type="button" data-view="plan" class="on" aria-pressed="true">평면도</button>
+                <button type="button" data-view="3d" aria-pressed="false">3D</button>
+              </div>
             </div>
             <div id="view3d" class="view3d" hidden>
-              <canvas aria-label="KSPO DOME 3D 모델 위 외부 문별 대기 줄"></canvas>
+              <canvas aria-label="KSPO DOME 3D 모델 위 좌석에서 문까지의 퇴장 흐름과 대기 줄"></canvas>
               <div class="labels"></div>
               <p class="v3-status" id="v3-status">3D 모델을 불러오는 중입니다</p>
               <p class="v3-hint">끌어서 돌리고, 휠이나 두 손가락으로 확대합니다. 지붕은 걷어 냈고, 기둥 높이는 그 문 앞 줄의 길이입니다.</p>
             </div>
-            <svg id="plan" viewBox="0 0 520 400" role="img" aria-label="2층 평면도 위 외부 문별 퇴장 재생"></svg>
+            <svg id="plan" viewBox="0 0 520 400" role="img" aria-label="2층 평면도 위 좌석에서 문까지의 퇴장 흐름과 방향"></svg>
+            <div class="flow-key" id="flow-key">
+              <div class="flow-caption"><b>흐름의 몰림 <small>옅음 → 짙음</small></b><span id="flow-total"></span></div>
+              <div id="flow-ramp" aria-hidden="true"></div><div id="flow-ticks" aria-hidden="true"></div>
+              <p id="flow-jams" class="flow-jams"></p>
+              <p>붉은 원은 계산 모델에서 줄이 선 곳입니다(혼잡). 원이 클수록 기다리는 사람이 많습니다. 돔을 벽과 열린 곳으로 이루어진 공간으로 보고 그린 흐름입니다. 입자는 좌석 구역에서 지금 나오는 인원만큼 생겨, 벽을 통과하지 못한 채 관중석 출입구·계단·문 같은 열린 곳을 지나 밖으로 나갑니다. 어느 출입구·계단을 거쳐 어느 문으로 나갈지는 계산 모델이 정한 대로라서, 문별 입자 비율이 모델의 문별 인원 비율과 같습니다(줄 서는 시간은 입자에 반영하지 않습니다). 색은 입자가 몰린 정도이고, 입자 하나가 사람 한 명은 아닙니다. 벽의 모양은 개략이며, 퇴장 시간과 문별 인원은 계산 모델의 값입니다.</p>
+              <details id="flow-readings"><summary>문별 통과 인원 보기</summary><div id="flow-values"></div></details>
+            </div>
             <p class="legend"><span><i class="sw ok"></i>원활 · 30초 미만</span> <span><i class="sw mid"></i>주의 · 30초~2분 미만</span> <span><i class="sw bad"></i>혼잡 · 2분 이상</span> <span><i class="sw shut"></i>폐쇄</span></p>
           </div>
           <div class="hero-side">
@@ -164,6 +177,14 @@
               <button type="button" class="link" data-go="input">구역을 하나씩 고르려면 좌석배치도로</button>
             </div>
           </div>
+        </div>
+        <div class="card profile-panel" id="exit-counts">
+          <div class="profile-heading"><h3>5분별 공연장 퇴장 인원</h3><button class="link" id="open-profile-check" type="button">로이킴 두 조건 비교 →</button></div>
+          <figure class="exit-figure" id="result-exits">
+            <figcaption>공연 종료 후 각 5분 동안 공연장 외부 문을 통과한 인원 (명)</figcaption>
+            <p class="exit-legend"></p><svg role="img" aria-label="공연장 문을 통과한 5분별 인원과 재생 시각"></svg>
+            <details><summary>구간별 인원 표</summary><table class="tbl"><thead></thead><tbody></tbody></table></details>
+          </figure>
         </div>
         <div class="kpi-row" id="kpis"></div>
         <div class="grid2 gap16 actions">
@@ -199,7 +220,7 @@
           <h3>역·주차장까지</h3>
           <p class="sub">외부 문을 나간 관객이 언제 어디에 몰리는지 보여 줍니다. 비율은 2025년 공연일 지하철 승차와 출차 기록에서, 도보 시간은 게이트마다 지도 경로로 잡았습니다. 표의 숫자를 바꾸면 바로 다시 계산합니다.</p>
           <div class="grid-outside">
-            <table id="dest-inputs" class="tbl"><thead><tr><th rowspan="2">목적지</th><th rowspan="2">비율(%)</th><th colspan="3">게이트에서 도보(분)</th></tr><tr><th>2-1문</th><th>2-2문</th><th>2-3문</th></tr></thead><tbody></tbody></table>
+            <table id="dest-inputs" class="tbl"><thead></thead><tbody></tbody></table>
             <figure>
               <figcaption id="outside-caption">5분마다 목적지에 도착하는 인원</figcaption>
               <svg id="outside-chart" viewBox="0 0 640 260" role="img" aria-label="목적지별 도착 인원 그래프"></svg>
@@ -223,8 +244,25 @@
       <!-- ③ 시나리오 비교 -->
       <section id="tab-compare" class="tab">
         <div class="page-head">
-          <div><h2>③ 시나리오 비교</h2><p class="sub">미리 준비한 네 가지 상황과 방금 넣은 조건을 나란히 봅니다.</p></div>
+          <div><h2>③ 시나리오 비교</h2><p class="sub">관객의 출발 분포와 운영 조건에 따른 차이를 비교합니다.</p></div>
         </div>
+        <section class="card profile-panel" id="departure-profiles" hidden>
+          <div class="profile-heading"><h3>로이킴 출발 분포 비교</h3>
+            <div class="profile-buttons"><button type="button" class="ghost sm" data-profile-play="R1120">균등 흐름 보기</button><button type="button" class="ghost sm" data-profile-play="R1120C">중간 집중 흐름 보기</button></div>
+          </div>
+          <p class="sub">두 조건 모두 8,000명이 0~38분에 출발합니다. 균등은 매 5초 같은 비율, 중간 집중은 19분까지 증가하고 이후 감소하는 대칭 삼각분포입니다.</p>
+          <figure class="exit-figure" id="compare-exits"><figcaption>공연장 문 통과 · 5분별 모델 인원</figcaption><p class="exit-legend"></p><svg role="img" aria-label="균등 출발과 중간 집중의 5분별 퇴장 인원"></svg>
+            <details><summary>구간별 인원 표</summary><table class="tbl"><thead></thead><tbody></tbody></table></details>
+          </figure>
+          <div class="profile-heading"><h4>공원 인구 관측과 비교</h4><div class="profile-buttons" role="group" aria-label="검증 회차">
+            <button type="button" class="ghost sm" data-obs-day="0" aria-pressed="true">11/21</button><button type="button" class="ghost sm" data-obs-day="1" aria-pressed="false">11/22</button></div></div>
+          <p class="obs-date hint"></p>
+          <p class="exit-legend"><span><i class="obs-key"></i>서울시 공원 인구 순감소율</span><span><i class="exit-key uniform"></i>균등 + 도보 5분</span><span><i class="exit-key centered"></i>중간 집중 + 도보 5분</span></p>
+          <svg class="observed-plot" viewBox="0 0 600 190" role="img" aria-label="공연 종료 후 60분, 공원 순감소량의 누적 비율과 두 모델"></svg>
+          <p class="hint">누적 비율은 관측의 경우 기준 인구와 종료 후 60~90분의 대표 인구 차이를 100%로, 모델은 전체 8,000명을 100%로 두었습니다.</p>
+          <table class="tbl profile-scores"><caption>첫 60분 누적 비율 평균절대오차 (%p) · 작을수록 가까움</caption><thead><tr><th>회차</th><th>균등</th><th>중간 집중</th><th>가까운 조건</th></tr></thead><tbody></tbody></table>
+          <p class="profile-verdict"></p><p class="hint profile-limit"></p>
+        </section>
         <div class="card">
           <h3>시나리오 비교표</h3>
           <div class="tbl-scroll"><table id="compare" class="tbl"><thead><tr><th>상세 비교</th><th>시나리오</th><th>운영 조건</th><th>전원 퇴장</th><th>90% 퇴장</th><th>최대 대기 시간</th><th>최대 대기 인원</th><th>S0 대비 변화</th></tr></thead><tbody></tbody></table></div>
