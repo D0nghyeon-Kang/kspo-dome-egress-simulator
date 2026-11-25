@@ -106,6 +106,16 @@ export function nextHops(net, closed, params) {
 
 // ---------------------------------------------------------------- 계산
 
+export function departureWeights(steps, profile = "uniform") {
+  if (profile === "uniform") return Array(steps).fill(1);
+  if (profile !== "centered") throw new Error(`알 수 없는 출발 분포: ${profile}`);
+  const cdf = (x) => x <= 0.5 ? 2 * x * x : 1 - 2 * (1 - x) ** 2;
+  return Array.from({ length: steps }, (_, i) => steps * (cdf((i + 1) / steps) - cdf(i / steps)));
+}
+
+export const FLOOR_GRID = 3; // 플로어 블록을 가로·세로 몇 칸으로 나눠 칸마다 출구까지 거리를 잴지
+export const FLOOR_AISLE_M = [20.0, 4.0]; // [가정 F] 플로어 블록 → 플로어 출구까지 평지 통로의 길이·폭(m)
+
 // 'S01~S15' → S01…S15
 function sectionsOf(spec) {
   if (!spec.includes("~")) return new Set([spec]);
@@ -115,44 +125,83 @@ function sectionsOf(spec) {
   return out;
 }
 
-// 공연별 관객 배치 (model/egress.py _apply_audience와 같음)
-export function applyAudience(net, params, scenario) {
+// 공연별 좌석 배치를 구역 인원과 선에 반영 (model/egress.py show_layout과 같음)
+// - 제외_구역: 구역ID 둘째 칸(S16)이나 플로어 블록 이름(F1)이 목록에 있으면 0명
+// - 구역_인원 {구역: 명}: 그 공연에서 해당 구역에 앉은 인원. 출입구별 배분 비율은 seats.csv를 따름.
+//   'S01~S15'처럼 묶음으로 주면 그 묶음의 좌석 수에 비례해 나눔(구역군_인원이라는 이름으로 줘도 같음)
+// - 플로어 {블록: {좌석, 위치: [동쪽 m, 북쪽 m]}}: 플로어는 공간으로 본다. 블록 위치에서 쓸 수 있는 둘레 출구
+//   (플로어_출구, 없으면 params.floor_exits 전부)마다 실제 거리(+floor_tunnel_m)만큼의 길을 놓음. 구역 이름 'Z1-블록-FX'
+//   "위치" 대신 "출구": 점 하나만 주면 그 점으로 가는 통로 하나만 놓음(구역 이름 'Z1-블록-출구')
+// - 플로어_인원: 플로어 관객 수를 직접 줄 때. 플로어 블록이 있으면 블록 좌석 수에 비례해 이 인원으로 맞추고,
+//   블록이 없으면 params.플로어_기본경로의 플로어 구역(게이트 홀로 바로 이어지는 가정 경로)에 똑같이 나눔
+// - 관객_수: 구역_인원·플로어 인원을 먼저 채우고 남은 인원을 나머지 판매 좌석에 좌석 수 비례로 나눔
+export function showLayout(net, scenario, params = null) {
   const excl = new Set(scenario["제외_구역"] ?? []);
-  const zones = Object.fromEntries(Object.entries(net.zones).map(([z, n]) => [z, excl.has(z.split("-")[1]) ? 0 : n]));
-  let fixed = 0;
-  const grouped = new Set();
-  for (const [spec, count] of Object.entries(scenario["구역군_인원"] ?? {})) {
-    const secs = sectionsOf(spec);
-    const members = Object.keys(zones).filter((z) => secs.has(z.split("-")[1]));
-    const tot = members.reduce((a, z) => a + zones[z], 0);
-    if (!tot) throw new Error(`구역군 ${spec}에 판매 좌석이 없습니다.`);
-    for (const z of members) zones[z] = (zones[z] * Number(count)) / tot;
-    members.forEach((z) => grouped.add(z));
-    fixed += Number(count);
+  const sectionOf = (z) => z.split("-")[1];
+  let zones = Object.fromEntries(Object.entries(net.zones).map(([z, n]) => [z, excl.has(sectionOf(z)) ? 0 : n]));
+  let links = net.links;
+  const fixed = new Set();
+  for (const [section, people] of Object.entries({ ...(scenario["구역군_인원"] ?? {}), ...(scenario["구역_인원"] ?? {}) })) {
+    const wanted = sectionsOf(section);
+    if (!Object.keys(net.zones).some((z) => wanted.has(sectionOf(z)))) throw new Error(`구역_인원의 ${section} 구역이 좌석 자료에 없습니다.`);
+    const members = Object.keys(net.zones).filter((z) => wanted.has(sectionOf(z)) && !excl.has(sectionOf(z)));
+    if (!members.length) continue;
+    const seats = members.reduce((s, z) => s + net.zones[z], 0);
+    for (const z of members) {
+      zones[z] = Number(people) * (seats ? net.zones[z] / seats : 1 / members.length);
+      fixed.add(z);
+    }
   }
-  const links = [...net.links];
-  const floorN = Number(scenario["플로어_인원"] ?? 0);
-  if (floorN) {
-    const fl = params["플로어"];
-    if (!fl) throw new Error("params에 '플로어' 경로 설정이 없습니다.");
-    const names = Object.keys(fl["구역"]);
+  const floorN = scenario["플로어_인원"] == null || scenario["플로어_인원"] === "" ? null : Number(scenario["플로어_인원"]);
+  const blocks = Object.entries(scenario["플로어"] ?? {}).filter(([block]) => !excl.has(block));
+  if (blocks.length) {
+    const nodes = new Set(net.links.flatMap((l) => [l.a, l.b]));
+    links = [...net.links];
+    const exits = params?.floor_exits ?? {}, tunnel = Number(params?.floor_tunnel_m ?? 0);
+    const blockSeats = blocks.reduce((sum, [, spec]) => sum + Number(spec["좌석"]), 0);
+    const scale = floorN != null && blockSeats ? floorN / blockSeats : 1; // 플로어 인원을 직접 준 경우
+    for (const [block, spec] of blocks) {
+      if (spec["위치"]) {
+        // 블록 크기가 있으면 칸으로 나눠, 칸마다 자기 위치에서 출구까지의 거리를 잰다(같은 블록 안에서도 갈 곳이 갈림)
+        const [width, depth] = spec["크기"] ?? [0, 0], n = width || depth ? FLOOR_GRID : 1;
+        for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+          const zone = n > 1 ? `Z1-${block}-FX${i}${j}` : `Z1-${block}-FX`;
+          const x = spec["위치"][0] + ((i + .5) / n - .5) * width, y = spec["위치"][1] + ((j + .5) / n - .5) * depth;
+          for (const exit of scenario["플로어_출구"]?.length ? scenario["플로어_출구"] : Object.keys(exits)) {
+            if (!nodes.has(exit) || !exits[exit]) throw new Error(`플로어 출구 ${exit}가 연결망에 없습니다.`);
+            const dx = exits[exit][0] - x, dy = exits[exit][1] - y;
+            links.push({ a: zone, b: exit, length_m: Math.sqrt(dx * dx + dy * dy) + tunnel, width_m: FLOOR_AISLE_M[1], kind: "평지" });
+          }
+          zones[zone] = (Number(spec["좌석"]) * scale) / (n * n);
+          fixed.add(zone);
+        }
+      } else {
+        if (!nodes.has(spec["출구"])) throw new Error(`플로어 ${block}의 출구 ${spec["출구"]}가 연결망에 없습니다.`);
+        const zone = `Z1-${block}-${spec["출구"]}`;
+        links.push({ a: zone, b: spec["출구"], length_m: FLOOR_AISLE_M[0], width_m: FLOOR_AISLE_M[1], kind: "평지" });
+        zones[zone] = Number(spec["좌석"]) * scale;
+        fixed.add(zone);
+      }
+    }
+  } else if (floorN) {
+    const route = params?.["플로어_기본경로"];
+    if (!route) throw new Error("params에 '플로어_기본경로' 설정이 없습니다.");
+    links = [...net.links];
+    const names = Object.keys(route["구역"]);
     for (const name of names) {
       zones[name] = floorN / names.length;
-      links.push({ a: name, b: fl["구역"][name], length_m: Number(fl["길이_m"]), width_m: Number(fl["폭_m"]), kind: fl["종류"] ?? "평지" });
-      grouped.add(name);
+      links.push({ a: name, b: route["구역"][name], length_m: Number(route["길이_m"]), width_m: Number(route["폭_m"]), kind: route["종류"] ?? "평지" });
+      fixed.add(name);
     }
-    fixed += floorN;
   }
   if (scenario["관객_수"] != null) {
     const audience = Number(scenario["관객_수"]);
     if (!Number.isSafeInteger(audience) || audience <= 0) throw new Error("실제 관객 수는 1명 이상의 정수로 입력하세요.");
-    const rest = Object.keys(zones).filter((z) => !grouped.has(z));
-    const tot = rest.reduce((a, z) => a + zones[z], 0);
-    const left = audience - fixed;
-    if (left < 0) throw new Error("구역군·플로어 인원의 합이 관객 수보다 많습니다.");
-    if (left > 0 && !tot) throw new Error("관객을 배정할 판매 좌석을 선택하세요.");
-    const k = tot ? left / tot : 0;
-    for (const z of rest) zones[z] = zones[z] * k;
+    let held = 0, rest = 0;
+    for (const [z, n] of Object.entries(zones)) fixed.has(z) ? (held += n) : (rest += n);
+    if (!(held + rest)) throw new Error("관객을 배정할 판매 좌석을 선택하세요.");
+    const [kFixed, kRest] = audience <= held || !rest ? [audience / held, 0] : [1, (audience - held) / rest];
+    zones = Object.fromEntries(Object.entries(zones).map(([z, n]) => [z, n * (fixed.has(z) ? kFixed : kRest)]));
   }
   return { zones, links };
 }
@@ -163,8 +212,9 @@ export function simulate(net, params, scenario = {}, maxHours = 6) {
     const w = Number(scenario["문_폭_m"]);
     net = { zones: net.zones, links: net.links.map((l) => (l.kind === "문" ? { ...l, width_m: w } : l)) };
   }
-  if ((scenario["제외_구역"]?.length ?? 0) > 0 || scenario["관객_수"] != null || Object.keys(scenario["구역군_인원"] ?? {}).length || Number(scenario["플로어_인원"] ?? 0)) {
-    net = applyAudience(net, params, scenario);
+  const has = (k) => Object.keys(scenario[k] ?? {}).length > 0;
+  if ((scenario["제외_구역"]?.length ?? 0) > 0 || has("구역_인원") || has("구역군_인원") || has("플로어") || Number(scenario["플로어_인원"] ?? 0) || scenario["관객_수"] != null) {
+    net = showLayout(net, scenario, params);
   }
   if (scenario["문_통과량"] != null) {
     // 문 통과량(명/초/m) 민감도: 0.92 경기장 관찰 평균 ~ 1.3 SFPE·IMO 최대
@@ -199,6 +249,9 @@ export function simulate(net, params, scenario = {}, maxHours = 6) {
   const label = (k) => k.replace("|", "→");
 
   const [p0, p1] = scenario["동시_출발"] ? [0, 0] : scenario.premove_min ?? params.premove_min;
+  if (!(p0 >= 0 && p1 >= p0)) throw new Error("출발 범위는 0 이상이고 시작이 끝보다 늦을 수 없습니다.");
+  const n = Math.max(1, Math.round(60 * (p1 - p0) / dt));
+  const weights = departureWeights(n, scenario.premove_profile);
   const departures = new Map();
   const push = (m, k, v) => {
     if (!m.has(k)) m.set(k, []);
@@ -208,18 +261,17 @@ export function simulate(net, params, scenario = {}, maxHours = 6) {
     if (people <= 0) continue;
     let delayS = 0;
     for (const [prefix, v] of Object.entries(zoneDelay)) if (zone.startsWith(prefix)) delayS += 60 * v;
-    const start = delayS + 60 * p0;
-    const end = delayS + 60 * p1;
-    const n = Math.max(1, Math.round((end - start) / dt));
+    const firstStep = Math.round((delayS + 60 * p0) / dt);
+    const perStep = people / n;
     const g = gateOf(zone);
     // 배정을 따르는 비율(기본 1). 나머지는 배정 없이 가까운 길로 감
     const follow = g ? Number(scenario["배정_따름_비율"] ?? 1) : 1;
     for (let i = 0; i < n; i++) {
       if (follow < 1) {
-        push(departures, Math.round(start / dt) + i, [zone, (people / n) * follow, g]);
-        push(departures, Math.round(start / dt) + i, [zone, (people / n) * (1 - follow), ""]);
+        push(departures, firstStep + i, [zone, perStep * weights[i] * follow, g]);
+        push(departures, firstStep + i, [zone, perStep * weights[i] * (1 - follow), ""]);
       } else {
-        push(departures, Math.round(start / dt) + i, [zone, people / n, g]);
+        push(departures, firstStep + i, [zone, perStep * weights[i], g]);
       }
     }
   }
@@ -241,6 +293,8 @@ export function simulate(net, params, scenario = {}, maxHours = 6) {
   const doorCounts = {};
   const outByStep = [];
   const doorOutByStep = {}; // 외부 문 → 스텝별 나간 인원 (공연장 밖 연결에 씀)
+  const doorQueueByStep = {}; // 문 앞에서 이 스텝 처리가 끝난 뒤 기다리는 인원
+  const linkPassByStep = {}; // 선(출발점|도착점) → 스텝별로 그 선에 들어선 인원 (흐름 그림에 씀)
   const total = Object.values(net.zones).reduce((s, v) => s + v, 0);
   let doneCount = 0;
   const timeline = [];
@@ -278,17 +332,23 @@ export function simulate(net, params, scenario = {}, maxHours = 6) {
         byGate.set(g, amt - t);
         push(arrivals, arrive, [k, t, g]);
       }
+      if (remaining > 1e-9 && (l.a === OUT || l.b === OUT)) {
+        const door = l.a === OUT ? l.b : l.a;
+        (doorQueueByStep[door] ??= [])[step] = remaining;
+      }
       if (remaining > (maxQueue[name] ?? 0) + 1e-9) {
         maxQueue[name] = remaining;
         maxWait[name] = c > 0 ? (remaining / c) * dt : Infinity;
       }
+      (linkPassByStep[k] ??= [])[step] = take;
       passedMinute.set(k, (passedMinute.get(k) ?? 0) + take);
     }
     doneCount += outNow;
     outByStep.push(doneCount);
 
-    if (((step + 1) * dt) % 60 === 0) {
-      const minute = Math.floor(((step + 1) * dt) / 60);
+    finished = doneCount >= total - 1e-6 && !departures.size && !arrivals.size && ![...queues.values()].some((q) => qsum(q) > 1e-6);
+    if (((step + 1) * dt) % 60 === 0 || finished) {
+      const minute = Math.ceil(((step + 1) * dt) / 60);
       const keys = new Set([...passedMinute.keys(), ...[...queues].filter(([, q]) => qsum(q) > 1e-9).map(([k]) => k)]);
       for (const k of keys) {
         timeline.push({
@@ -300,11 +360,7 @@ export function simulate(net, params, scenario = {}, maxHours = 6) {
       }
       passedMinute.clear();
     }
-    const anyQueue = [...queues.values()].some((q) => qsum(q) > 1e-6);
-    if (doneCount >= total - 1e-6 && departures.size === 0 && !anyQueue && arrivals.size === 0) {
-      finished = true;
-      break;
-    }
+    if (finished) break;
   }
   if (!finished) throw new Error(`${maxHours}시간 안에 퇴장이 끝나지 않았습니다. 폭이 0인 선이 있는지 확인하세요.`);
 
@@ -320,8 +376,12 @@ export function simulate(net, params, scenario = {}, maxHours = 6) {
     timeline,
     outByStep,
     doorOutByStep,
+    doorQueueByStep,
+    linkPassByStep,
     dt,
     routes: hops,
+    routesBy: hopsBy, // 배정 게이트별 갈 곳 비율('' = 배정 없음)
+    zoneGate, // 구역 접두어 → 배정 게이트
   };
 }
 

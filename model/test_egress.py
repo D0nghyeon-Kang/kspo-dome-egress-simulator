@@ -58,6 +58,24 @@ class HandCalcTest(unittest.TestCase):
 
 
 class BehaviourTest(unittest.TestCase):
+    def test_departure_profiles_and_partial_last_minute(self):
+        self.assertEqual(egress.departure_weights(4, "centered"), [0.5, 1.5, 1.5, 0.5])
+        for n in (1, 5, 456):
+            weights = egress.departure_weights(n, "centered")
+            self.assertAlmostEqual(sum(weights), n)
+            self.assertTrue(all(abs(a-b) < 1e-10 for a, b in zip(weights, reversed(weights))))
+        net = Network({"Z": 100}, [Link("Z", "OUT", 1, 100, "문")])
+        for shape in ("uniform", "centered"):
+            res = egress.simulate(net, P, {"premove_min": [0, 1/3], "premove_profile": shape})
+            self.assertEqual(res.finish_s, 25)
+            self.assertAlmostEqual(sum(res.door_counts.values()), 100)
+            self.assertEqual(res.timeline[0]["통과_인원"], 100)
+            self.assertEqual(res.timeline[0]["분"], 1)
+        with self.assertRaises(ValueError):
+            egress.simulate(net, P, {"premove_profile": "unknown"})
+        with self.assertRaises(ValueError):
+            egress.simulate(net, P, {"premove_min": [5, 2]})
+
     def test_only_people_left_after_service_are_queued(self):
         net = Network({"Z": 1}, [Link("Z", "OUT", 1, 2.35, "문")])
         res = egress.simulate(net, P, SAME_TIME)
@@ -69,6 +87,54 @@ class BehaviourTest(unittest.TestCase):
         self.assertEqual(egress.simulate(net, P, {"관객_수": 8041}).total_people, 8041)
         with self.assertRaisesRegex(ValueError, "1명 이상의 정수"):
             egress.simulate(net, P, {"관객_수": 0})
+
+    def test_show_layout_floor_and_fixed_sections(self):
+        """구역_인원·플로어로 정한 인원을 먼저 채우고 나머지를 남은 좌석에 비례 배분."""
+        net = Network(
+            {"Z2-S01-A": 60, "Z2-S01-B": 40, "Z3-S30-C": 300, "Z3-S31-C": 100, "Z3-BOX-C": 50},
+            [Link("Z2-S01-A", "G", 1, 2.4, "평지"), Link("Z2-S01-B", "G", 1, 2.4, "평지"), Link("Z3-S30-C", "G", 1, 2.4, "평지"),
+             Link("Z3-S31-C", "G", 1, 2.4, "평지"), Link("Z3-BOX-C", "G", 1, 2.4, "평지"), Link("FL", "G", 1, 4.8, "계단"),
+             Link("G", "OUT", 1, 2.35, "문")],
+        )
+        sc = {"제외_구역": ["BOX"], "구역_인원": {"S01": 50}, "플로어": {"F1": {"좌석": 150, "출구": "FL"}}, "관객_수": 400}
+        zones = egress.show_layout(net, sc).zones
+        self.assertAlmostEqual(zones["Z2-S01-A"], 30)   # 50명을 좌석 비율 60:40으로
+        self.assertAlmostEqual(zones["Z2-S01-B"], 20)
+        self.assertAlmostEqual(zones["Z1-F1-FL"], 150)
+        self.assertAlmostEqual(zones["Z3-S30-C"], 150)  # 나머지 200명을 300:100으로
+        self.assertAlmostEqual(zones["Z3-S31-C"], 50)
+        self.assertEqual(zones["Z3-BOX-C"], 0)
+        res = egress.simulate(net, P, sc)
+        self.assertAlmostEqual(res.total_people, 400)
+        self.assertAlmostEqual(sum(res.door_counts.values()), 400)
+        self.assertEqual(len(net.links), 7)  # 원래 입력은 그대로
+        # 관객 수가 정한 인원(200명)보다 적으면 정한 인원을 같은 비율로 줄이고 나머지는 0
+        small = egress.show_layout(net, {**sc, "관객_수": 100}).zones
+        self.assertAlmostEqual(small["Z1-F1-FL"], 75)
+        self.assertEqual(small["Z3-S30-C"], 0)
+        # 플로어 블록도 제외_구역으로 뺄 수 있음
+        self.assertNotIn("Z1-F1-FL", egress.show_layout(net, {**sc, "제외_구역": ["BOX", "F1"]}).zones)
+        with self.assertRaisesRegex(ValueError, "연결망에 없습니다"):
+            egress.show_layout(net, {"플로어": {"F1": {"좌석": 1, "출구": "없는점"}}})
+        with self.assertRaisesRegex(ValueError, "좌석 자료에 없습니다"):
+            egress.show_layout(net, {"구역_인원": {"S99": 1}})
+
+    def test_floor_is_a_space_not_a_point(self):
+        """플로어 블록은 칸으로 나뉘고, 칸마다 자기 위치에서 둘레 출구까지의 거리로 나갈 길이 정해짐."""
+        net = Network({"Z2-S01-A": 10}, [Link("Z2-S01-A", "W", 1, 2.4, "평지"), Link("W", "OUT", 5, 2.35, "문"), Link("E", "OUT", 5, 2.35, "문")])
+        params = {**P, "floor_exits": {"W": [-10.0, 0.0], "E": [10.0, 0.0]}, "floor_tunnel_m": 2.0}
+        sc = {"플로어": {"F1": {"좌석": 90, "위치": [0.0, 0.0], "크기": [12.0, 6.0]}}}
+        laid = egress.show_layout(net, sc, params)
+        cells = {z: n for z, n in laid.zones.items() if z.startswith("Z1-F1-FX")}
+        self.assertEqual(len(cells), egress.FLOOR_GRID ** 2)
+        self.assertAlmostEqual(sum(cells.values()), 90)
+        west = next(l for l in laid.links if l.a == "Z1-F1-FX00" and l.b == "W")
+        self.assertAlmostEqual(west.length_m, ((-10 + 4) ** 2 + 2 ** 2) ** .5 + 2.0)  # 서쪽 칸 중심 (-4, -2)에서 서쪽 출구까지 + 통로
+        res = egress.simulate(net, params, {**sc, "동시_출발": True})
+        self.assertAlmostEqual(res.door_counts["W"], 10 + 45)  # 서쪽 칸 30 + 가운데 칸 30의 절반 + 2층 10
+        self.assertAlmostEqual(res.door_counts["E"], 45)
+        only_east = egress.simulate(net, params, {**sc, "플로어_출구": ["E"], "동시_출발": True})
+        self.assertAlmostEqual(only_east.door_counts["E"], 90)
 
     def test_closed_door_is_not_used(self):
         params = egress.load_params(DATA / "params.json")

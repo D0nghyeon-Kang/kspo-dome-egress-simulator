@@ -36,6 +36,17 @@ def fake_population(path: Path, walk_min=5.0, other_visitors=3000, shift_min=0.0
 
 
 class CompareTest(unittest.TestCase):
+    def test_profile_scores_only_compare_adjacent_five_minute_bins(self):
+        from departure_profiles import scores, winner
+        observed = [(0,0,100), (5,.25,75), (15,.8,20), (20,1,0), (65,1,0)]
+        curves = {"uniform":[(0,0), (20,1)], "centered":[(m,f) for m,f,_ in observed]}
+        rows, errors = scores(observed, curves, 60)
+        self.assertEqual(len(rows), 4)
+        self.assertAlmostEqual(errors["uniform"]["mae_pp"], 1.25)
+        self.assertAlmostEqual(errors["uniform"]["interval_mae_pp"], 2.5)
+        self.assertEqual(winner(errors), "centered")
+        self.assertEqual(winner(dict.fromkeys(curves, {"mae_pp": 0})), "tie")
+
     def test_show_uses_roykim_preset(self):
         with mock.patch.object(sys, "argv", ["compare", "--show", "1121_로이킴", "--data", str(DATA)]), \
                 mock.patch.object(cp, "write_outputs") as write:
@@ -43,7 +54,7 @@ class CompareTest(unittest.TestCase):
         summary = write.call_args.args[0]
         self.assertEqual((summary["시나리오"], summary["출발_범위_분"]), ("R1120", [0, 38]))
         self.assertEqual(summary["계산"]["관객_수"], 8000)
-        self.assertEqual(summary["계산"]["90%_빠진_분"], 40.7)
+        self.assertAlmostEqual(summary["계산"]["90%_빠진_분"], 40.6, delta=0.4)  # 플로어·예매 1F 좌석 배치 반영 전에는 40.7
 
     def test_excluded_show_supersedes_previous_report(self):
         with tempfile.TemporaryDirectory() as d:

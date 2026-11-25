@@ -123,6 +123,9 @@ svg { width: 100%; height: auto; display: block; }
 .sec.unsold text { fill: var(--shut); }
 .sec.dim { opacity: 0.35; }
 .sec.chip rect { stroke: var(--chip-line); }
+.sec.fblock path { stroke: var(--chip-line); stroke-width: 1; }
+.thrust { fill: var(--navy); stroke: #fff; stroke-width: 2; }
+.gate-t { font-size: 11px; font-weight: 600; fill: var(--muted); }
 .sec.chip text { font-size: 11px; }
 .sec:focus { outline: none; } .sec:focus path, .sec:focus rect { stroke: var(--ink); }
 #seat-map { max-width: 760px; margin: 0 auto; }
@@ -448,6 +451,68 @@ main .grid3 > .card:first-child { border-left: 0; padding-left: 0; }
 
 .topbar .about-link { margin-left: auto; font-size: 14px; font-weight: 700; color: var(--primary); text-decoration: none; padding: 8px 4px; white-space: nowrap; }
 .topbar .about-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* 같은 시간축에서 출발 모양과 실제로 문을 통과한 모델 인원을 읽는다. */
+.map-tools, .profile-heading, .profile-buttons, .exit-legend { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.map-tools, .profile-heading { justify-content: space-between; }
+.map-tools { margin: 8px 0; }
+.map-tools label { font-size: 13px; color: var(--ink); }
+.map-tools .view-toggle { position: static; }
+#flow-surface { display: block; width: 100%; height: 100%; }
+#flow-particles { position: absolute; inset: 0; width: 100%; height: 100%; filter: blur(1.2px); }
+#flow-stack { position: relative; width: 100%; height: 100%; }
+.flow-key { margin: 8px 0 12px; padding: 12px 15px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 12px; }
+.flow-key[hidden] { display: none; }
+.flow-caption, #flow-ticks { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.flow-caption { flex-wrap: wrap; }
+.flow-caption b { font-size: 14px; color: var(--ink); }
+.flow-caption small { font-size: 12px; font-weight: 500; }
+#flow-total, #flow-ticks, #flow-values { font-variant-numeric: tabular-nums; }
+#flow-ramp { height: 9px; border-radius: 3px; margin: 8px 0 2px; }
+#flow-ticks { font-size: 11px; color: var(--ink); }
+.flow-key p { margin: 6px 0 4px; line-height: 1.5; }
+.flow-key summary { cursor: pointer; color: var(--primary); width: fit-content; }
+#flow-values { margin-top: 5px; }
+.profile-panel { margin-top: 16px; scroll-margin: 16px; }
+.profile-panel[hidden] { display: none; }
+.profile-panel h3, .profile-panel h4 { margin: 0; }
+.profile-heading h4 { font-size: 16px; }
+.profile-heading { margin-bottom: 8px; }
+.profile-buttons { gap: 6px; }
+.profile-buttons button[aria-pressed="true"] { background: var(--navy); color: white; }
+.exit-figure { margin: 12px 0 20px; }
+.exit-figure figcaption, .profile-scores caption { font-size: 13px; color: var(--muted); text-align: left; }
+.exit-figure svg, .observed-plot { display: block; width: min(100%, 760px); height: auto; }
+.exit-figure details { margin-top: 6px; font-size: 13px; }
+.exit-figure summary { cursor: pointer; }
+.exit-legend { margin: 8px 0; font-size: 12px; color: var(--ink); }
+.exit-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.exit-key { display: inline-block; width: 16px; height: 7px; }
+.exit-key.uniform { background: #305faa; } .exit-bar.uniform { fill: #305faa; }
+.exit-key.centered { background: #087f80; border-radius: 4px; } .exit-bar.centered { fill: #087f80; }
+.obs-key, .obs-point { background: white; fill: white; stroke: #1c2d44; stroke-width: 1.8; }
+.obs-key { width: 8px; height: 8px; border: 1.8px solid #1c2d44; border-radius: 50%; }
+.profile-axis { fill: #4b5c71; font-size: 12px; }
+.profile-grid { fill: none; stroke: #dde4eb; stroke-width: 1; }
+.profile-cursor { stroke: #172d48; stroke-width: 1.5; stroke-dasharray: 3 3; pointer-events: none; }
+.obs-model { fill: none; stroke-width: 2.5; }
+.obs-model.uniform { stroke: #305faa; stroke-dasharray: 6 4; }
+.obs-model.centered { stroke: #087f80; }
+.profile-scores { max-width: 760px; }
+.profile-scores caption { padding: 8px 0; }
+.profile-verdict { font-weight: 600; color: var(--navy); }
+@media (max-width: 640px) {
+  .profile-heading { align-items: flex-start; }
+  .profile-axis { font-size: 16px; }
+}
+
+.flow-jams { font-weight: 700; color: #b3261e; margin: 6px 0 2px; }
+.view3d .labels { transition: opacity .15s; }
+.view3d .labels.moving { opacity: .18; }
+
+/* 예매처 좌석도와 같은 방향(무대가 위)으로 보이게 평면도를 180도 돌린다. 글자는 다시 바로 세운다 */
+#plan, #door-map { transform: rotate(180deg); }
+#plan text, #door-map text { transform-box: fill-box; transform-origin: center; transform: rotate(180deg); }
 
 .follow-rows { display: grid; gap: 8px; margin-top: 8px; }
 .frow { display: grid; grid-template-columns: 8.5em minmax(0, 1fr) 21em; gap: 12px; align-items: center; font-size: 14px; }

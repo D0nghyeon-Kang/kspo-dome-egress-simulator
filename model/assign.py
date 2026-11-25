@@ -35,13 +35,13 @@ def section_of(zone: str) -> str:
     return "-".join(zone.split("-")[:2])
 
 
-def hall_distances(net) -> dict[str, dict[str, float]]:
-    """구역마다 각 게이트 홀까지 걷는 거리(m)."""
+def hall_distances(net, closed: frozenset[str] = frozenset()) -> dict[str, dict[str, float]]:
+    """구역마다 각 게이트 홀까지 걷는 거리(m). 문이 모두 닫힌 게이트 홀(예: 닫아 둔 1층 문 쪽)은 배정 후보에서 뺍니다."""
     adj: dict[str, list[tuple[str, float]]] = {}
     for l in net.links:
         adj.setdefault(l.a, []).append((l.b, l.length_m))
         adj.setdefault(l.b, []).append((l.a, l.length_m))
-    halls = sorted({n for n in adj if n.startswith("G-")})
+    halls = sorted(n for n in adj if n.startswith("G-") and any(o.startswith("E-") and o not in closed for o, _ in adj[n]))
     out: dict[str, dict[str, float]] = {}
     for hall in halls:
         dist = {hall: 0.0}
@@ -70,7 +70,7 @@ def score(res) -> tuple[float, float]:
 
 
 def optimize(net, params, base: dict, log=print) -> dict:
-    dists = hall_distances(net)
+    dists = hall_distances(net, frozenset(base.get("닫는_문", [])))
     sections = sorted(s for s in dists if any(net.zones[z] > 0 for z in net.zones if section_of(z) == s))
     nearest = {s: min(d, key=d.get) for s, d in dists.items()}
     base_res = simulate(net, params, base)

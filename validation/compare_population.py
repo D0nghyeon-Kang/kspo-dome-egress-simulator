@@ -108,10 +108,12 @@ def time_to(curve: list[tuple[float, float]], level: float) -> float | None:
 
 # ---------------------------------------------------------------- 계산
 
-def model_curve(data_dir: Path, scenario_name: str, walk_min: float, params=None):
+def model_curve(data_dir: Path, scenario_name: str, walk_min: float, params=None, *, profile=None):
     if params is None:
         params = egress.load_params(data_dir / "params.json")
     scenario = params["scenarios"][scenario_name]
+    if profile is not None:
+        scenario = {**scenario, "premove_profile": profile}
     res = egress.simulate(egress.load_network(data_dir), params, scenario)
     dt = params["dt_s"]
     steps = int(res.finish_s // dt) + 1

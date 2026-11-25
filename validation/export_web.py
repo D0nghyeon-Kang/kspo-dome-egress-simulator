@@ -15,6 +15,11 @@ import sys
 import tempfile
 from pathlib import Path
 
+if __package__:
+    from .departure_profiles import SHOWS, write_web
+else:
+    from departure_profiles import SHOWS, write_web
+
 ROOT = Path(__file__).resolve().parent.parent
 # 공연 이름(라벨의 '_' 뒤) → (기본 시나리오, 보정 시나리오)
 RUNS = {"로이킴": ("S3", "R1120"), "조용필": ("C1127", "R1127")}
@@ -65,11 +70,13 @@ def main() -> None:
         "기본_출발_분": params["premove_min"],
         "보정_출발_분": params["scenarios"]["R1120"]["premove_min"],
         "공연": shows,
-        "주의": "실측은 올림픽공원 전체 인구(500명 단위, 통신사 추정)입니다. 문별이 아니라 전체 퇴장 속도만 비교합니다.",
+        "주의": "관측값은 통신사가 추정한 올림픽공원 전체 인구(500명 단위)입니다. 공원 순감소의 시간 변화를 모델과 비교합니다.",
     }
     dest = ROOT / "web/data/validation.json"
     dest.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(f"저장: {dest.relative_to(ROOT)}")
+    if set(SHOWS).issubset(entry["공연"] for entry in shows):
+        write_web()
 
 
 if __name__ == "__main__":
