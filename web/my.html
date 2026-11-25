@@ -51,6 +51,7 @@
     .stats span { display: block; font-size: 13px; color: var(--muted); }
     .stats b { display: block; font-size: clamp(26px, 8vw, 34px); font-weight: 900; letter-spacing: -0.02em; line-height: 1.2; margin-top: 2px; font-variant-numeric: tabular-nums; }
     .stats b.ok { color: #2f8a52; } .stats b.mid { color: #9a7409; } .stats b.bad { color: var(--bad); }
+    .pilot { font-size: 13px; color: #8a6400; background: #fbf1d3; border-radius: 8px; padding: 8px 12px; margin: 0 0 16px; }
     .fine { font-size: 13px; color: var(--muted); margin-top: 18px; }
     .fine a { color: var(--primary); font-weight: 700; }
     :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
@@ -62,6 +63,7 @@
   <h1 data-i="title">공연이 끝나면,<br>내 자리에서 나가는 길</h1>
 </div></header>
 <main>
+  <p class="pilot" data-i="pilot">시범 화면입니다. 실제 공연의 공식 안내가 아니며, 공연장이 출구 배정을 도입했을 때의 모습을 보여 줍니다.</p>
   <p class="lead" data-i="lead">KSPO DOME 좌석 구역을 고르면 나가실 출구와 덜 기다리는 시간을 알려 드립니다.</p>
   <label for="sec" data-i="secLabel">내 좌석 구역</label>
   <select id="sec"><option value="">구역을 고르세요 (티켓에 적힌 구역 번호)</option></select>
@@ -77,7 +79,7 @@
     </svg>
     <div class="lbl" data-i="exitLabel">나가실 출구</div>
     <div id="gate" class="gate"></div>
-    <span id="why" class="why" hidden data-i="why">혼잡을 나누려고 정한 출구예요</span>
+    <span id="why" class="why" hidden data-i="why">혼잡을 나누려고 제안하는 출구예요</span>
     <div class="stats">
       <div><span data-i="statWait">출구 앞 대기</span><b id="st-wait"></b></div>
       <div><span data-i="statWalk">올림픽공원역까지</span><b id="st-walk"></b></div>
@@ -98,7 +100,7 @@ const T = {
     kicker: "KSPO DOME · 공연 후 퇴장 안내", title: "공연이 끝나면,<br>내 자리에서 나가는 길",
     lead: "KSPO DOME 좌석 구역을 고르면 나가실 출구와 덜 기다리는 시간을 알려 드립니다.", secLabel: "내 좌석 구역",
     pick: "구역을 고르세요 (티켓에 적힌 구역 번호)", floor: (f) => `${f}층`, sec: (n) => `${n}구역`, stage: "무대",
-    exitLabel: "나가실 출구", why: "혼잡을 나누려고 정한 출구예요", statWait: "출구 앞 대기", statWalk: "올림픽공원역까지 도보",
+    exitLabel: "나가실 출구", why: "혼잡을 나누려고 제안하는 출구예요", statWait: "출구 앞 대기", statWalk: "올림픽공원역까지 도보",
     rowWait: "바로 나가면", rowCalm: "여유 있게", rowDest: "역·주차장",
     gate: { "G-2-1": "서쪽 2-1문", "G-2-2": "북쪽 2-2문", "G-2-3": "동쪽 2-3문" },
     level: { ok: "원활 · 30초 미만", mid: "주의 · 30초~2분", bad: "혼잡 · 2분 이상" },
@@ -107,13 +109,14 @@ const T = {
     calmNow: "줄이 금방 줄어요. 바로 나가셔도 괜찮아요", calmLater: (m) => `공연이 끝나고 <b>${m}분</b>쯤 뒤에 일어나시면 줄이 거의 없어요`,
     dest: (st, pk) => `올림픽공원역까지 걸어서 약 <b>${st}분</b>${pk != null ? ` · 주차장까지 약 ${pk}분` : ""}`,
     fine: "좌석이 모두 찬 공연을 기준으로 계산한 안내입니다. 공연 날에는 현장 안내 요원의 안내를 먼저 따라 주세요. 이 안내는 모든 관객이 구역마다 정해진 출구를 쓸 때 가장 잘 맞습니다.",
+    pilot: "시범 화면입니다. 실제 공연의 공식 안내가 아니며, 공연장이 출구 배정을 도입했을 때의 모습을 보여 줍니다.",
     how: "이 계산은 어떻게 하나요?", ring: "공연장 출구 위치", switchTo: "EN", switchLabel: "Switch to English",
   },
   en: {
     kicker: "KSPO DOME · After-show exit guide", title: "After the show,<br>your way out from your seat",
     lead: "Pick your seating section at KSPO DOME to see which exit to use and when the lines are shorter.", secLabel: "My seating section",
     pick: "Choose a section (the number on your ticket)", floor: (f) => `Level ${f}`, sec: (n) => `Section ${n}`, stage: "Stage",
-    exitLabel: "Your exit", why: "Assigned to spread out the crowd", statWait: "Wait at the exit", statWalk: "Walk to the station",
+    exitLabel: "Your exit", why: "Suggested to spread out the crowd", statWait: "Wait at the exit", statWalk: "Walk to the station",
     rowWait: "Leaving now", rowCalm: "No rush", rowDest: "Subway · parking",
     gate: { "G-2-1": "West Gate 2-1", "G-2-2": "North Gate 2-2", "G-2-3": "East Gate 2-3" },
     level: { ok: "Smooth · under 30 s", mid: "Busy · 30 s–2 min", bad: "Crowded · over 2 min" },
@@ -122,6 +125,7 @@ const T = {
     calmNow: "The line clears quickly. Leaving right away is fine", calmLater: (m) => `Stand up about <b>${m} min</b> after the show and the line will be almost gone`,
     dest: (st, pk) => `About <b>${st} min</b> on foot to Olympic Park Station${pk != null ? ` · about ${pk} min to the parking lot` : ""}`,
     fine: "Based on a sold-out show. On the day, follow the on-site staff first. This guide works best when everyone uses the exit assigned to their section.",
+    pilot: "Demo screen. This is not official guidance for any show; it shows how exit assignment would look if the venue adopted it.",
     how: "How is this calculated?", ring: "Exit locations in the arena", switchTo: "한국어", switchLabel: "한국어로 보기",
   },
 };

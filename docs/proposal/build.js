@@ -86,7 +86,7 @@ const summary = [
         new Paragraph({ children: [t("기관 3D 모델 위 퇴장 재생(기둥 높이 = 문 앞 줄)", { size: 16, color: "5B6676" })] }) ] }),
       new TableCell({ width: { size: RW, type: WidthType.DXA }, borders: NB, margins: { left: 240 }, verticalAlign: VerticalAlign.CENTER, children: [
         ...kpi("14,151", "명", "스탠드 좌석이 모두 찼을 때 관객 수 (52개 구역, 플로어 제외)"),
-        ...kpi("14.7", "분", "모두 빠져나가는 데 걸리는 시간 (기본 운영)"),
+        ...kpi("14.7", "분", "관객이 한꺼번에 나설 때 모두 빠져나가는 시간 (기본 운영)"),
         ...kpi("456 → 191", "명", "7개 구역 출구 배정 시 가장 긴 줄 (스탠드 만석)"),
         ...kpi("20.3 → 2.9", "분", "로이킴 공연 실측 보정 후 오차"),
       ] }),

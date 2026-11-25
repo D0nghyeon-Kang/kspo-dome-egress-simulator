@@ -387,10 +387,14 @@ function renderResult() {
   const top = r.summary["병목_상위5"][0];
   const side = (d) => ({ "2-1문": "서쪽", "2-2문": "북쪽", "2-3문": "동쪽" })[state.outside?.문_게이트?.[d]] ?? "";
   const where = top ? (top["선"].endsWith(`→${OUT}`) ? `${side(top["선"].split("→")[0])} ${top["선"].split("→")[0]} 문` : prettyLink(top["선"])) : "";
-  $("result-head").textContent = `${num(r.res.total)}명이 ${(r.res.finishS / 60).toFixed(1)}분 만에 모두 빠져나갑니다`;
-  $("result-sub").textContent = top && r.maxW >= 1
-    ? `가장 오래 기다리는 곳은 ${where.trim()}이고, 최대 ${fmtWait(r.maxW)} 기다립니다.`
-    : "어느 문에서도 줄이 거의 생기지 않습니다.";
+  // 제목은 병목(이 도구가 답하는 질문), 전원 퇴장 시간은 '한꺼번에 나설 때' 조건과 함께 아래 줄에
+  const [p0, p1] = sc.premove_min ?? state.params.premove_min;
+  const fin = `${num(r.res.total)}명이 ${(r.res.finishS / 60).toFixed(1)}분 만에 모두 나갑니다`;
+  const queued = top && r.maxW >= 1;
+  $("result-head").textContent = queued
+    ? `가장 막히는 곳은 ${where.trim()}, 최대 ${fmtWait(r.maxW)} 기다립니다`
+    : "어느 문에서도 줄이 거의 생기지 않습니다";
+  $("result-sub").textContent = `관객이 종료 후 ${p0}~${p1}분 사이에 자리에서 일어난다고 볼 때, ${fin}.`;
   $("kpis").innerHTML = kpiCards(r).map(([t, v, u, s]) => `<div class="kpi"><span>${t}</span><p><b>${v}</b> ${u}</p><small>${s}</small></div>`).join("");
 
   $("bottlenecks").tBodies[0].innerHTML = r.summary["병목_상위5"]
