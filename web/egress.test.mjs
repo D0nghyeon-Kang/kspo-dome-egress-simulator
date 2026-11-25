@@ -25,9 +25,12 @@ for (const [name, scenario] of Object.entries(params.scenarios)) {
       console.log(`✗ ${name} ${field}: JS ${js[field]} / Python ${py[field]}`);
     }
   }
+  // 문별 인원은 정수로 반올림한 값이라, 소수점 끝자리 차이로 .5 경계에서 1명 갈릴 수 있음: 1명까지 허용
   const jd = JSON.stringify(js["외부_문별_인원"]);
   const pd = JSON.stringify(py["외부_문별_인원"]);
-  if (jd !== pd) {
+  const jk = Object.keys(js["외부_문별_인원"]), pk = Object.keys(py["외부_문별_인원"]);
+  const same = jk.join() === pk.join() && jk.every((k) => Math.abs(js["외부_문별_인원"][k] - py["외부_문별_인원"][k]) <= 1);
+  if (!same) {
     failed++;
     console.log(`✗ ${name} 외부 문별 인원 다름\n  JS ${jd}\n  PY ${pd}`);
   }

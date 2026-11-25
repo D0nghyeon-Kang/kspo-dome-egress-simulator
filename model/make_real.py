@@ -229,6 +229,16 @@ def main() -> None:
             "T4": {"설명": "동시 출발 (손계산 비교용)", "동시_출발": True},
         },
     }
+    # 구역별 출구 배정(model/assign.py 결과)이 있으면 시나리오 S4로 넣음
+    assign_path = OUT_DIR / "assignment.json"
+    if assign_path.exists():
+        a = json.loads(assign_path.read_text(encoding="utf-8"))
+        moved = {k: a["배정"][k] for k in a["옮긴_구역"]}
+        params["scenarios"]["S4"] = {
+            "설명": f"구역별 출구 배정: {len(moved)}개 구역을 옆 게이트로 안내하고 모두 따른다고 계산(나머지는 가까운 게이트)",
+            "구역_게이트": moved,
+            "입력_근거": "model/assign.py가 구역 하나씩 옮겨 보며 가장 긴 대기를 줄인 결과. 원래보다 80m 이내로 더 걷는 게이트만, 전원 퇴장이 1분 넘게 늦어지지 않게.",
+        }
     (OUT_DIR / "params.json").write_text(json.dumps(params, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"2층 {floor2}석 → 출입구 {len(portals)}곳, 3층 {floor3}석 → 계단 {len(stairs_used)}곳, 합계 {floor2 + floor3}석")
     print(f"문 각도: {layout['doors']}")

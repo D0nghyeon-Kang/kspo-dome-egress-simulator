@@ -310,10 +310,13 @@ function condText(sc) {
   const d2 = dl["Z2-"] ?? dl["Z2"] ?? 0, d3 = dl["Z3-"] ?? dl["Z3"] ?? 0;
   const parts = [`판매 ${sold}구역`, closed, delayText(d2, d3)];
   if (sc["관객_수"]) parts.push(`관객 ${num(sc["관객_수"])}명`);
+  const zg = Object.keys(sc["구역_게이트"] ?? {}).length;
+  if (zg) parts.push(`출구 배정 ${zg}구역`);
   return parts.join(" · ");
 }
 
-const SC_TITLES = { S0: "기본 운영", S1: "서쪽 게이트 폐쇄", S2: "3층 5분 늦게 퇴장", S3: "로이킴 공연 배치", 현재: "내 조건" };
+const SC_TITLES = { S0: "기본 운영", S1: "서쪽 게이트 폐쇄", S2: "3층 5분 늦게 퇴장", S4: "구역별 출구 배정", S3: "로이킴 공연 배치", 현재: "내 조건" };
+const SC_ORDER = Object.keys(SC_TITLES);
 const scTitle = (n) => SC_TITLES[n] ?? n;
 
 $("form").addEventListener("submit", (e) => {
@@ -392,6 +395,7 @@ function selectScenario(name) {
   state.last = state.runs[name];
   state.selDoor = null;
   $("sc-tabs").innerHTML = Object.keys(state.runs)
+    .sort((x, y) => (SC_ORDER.indexOf(x) + 1 || 99) - (SC_ORDER.indexOf(y) + 1 || 99))
     .map((n) => `<button type="button" role="tab" aria-selected="${n === name}" class="${n === name ? "on" : ""}" data-sc="${n}">${esc(VIEW_LABEL[n] ?? n)}</button>`)
     .join("");
   $("mine").hidden = name !== "현재";
@@ -462,8 +466,15 @@ function operationAdvice(r) {
   const calm = loads[0], busy = loads[loads.length - 1];
   const station = state.lastOutside?.rows?.find((x) => x.id.startsWith("올림픽공원역"));
   const lines = [];
-  if (busy && calm && busy[1].wait - calm[1].wait >= 20) {
-    lines.push(`공연이 끝나면 ${GATE_NAME[busy[0]] ?? busy[0]}이 가장 붐빕니다. 그쪽 좌석이라도 ${GATE_NAME[calm[0]] ?? calm[0]}으로 나가시면 덜 기다립니다.`);
+  // 한 사람에게 '덜 붐비는 문'을 권하면 모두 그 문으로 몰립니다. 그래서 구역별 배정이 있을 때만 다른 출구를 안내합니다.
+  const zg = r.sc["구역_게이트"] ?? {};
+  const byGate = {};
+  for (const [z, g] of Object.entries(zg)) (byGate[g] ??= []).push(Number(z.split("-")[1].slice(1)));
+  if (Object.keys(byGate).length) {
+    const parts = Object.entries(byGate).sort().map(([g, ns]) => `${ns.sort((a, b) => a - b).join("·")}구역은 ${GATE_NAME[`${g.slice(2)}문`] ?? g}`);
+    lines.push(`공연이 끝나면 좌석 구역별로 나가실 출구를 안내합니다. ${parts.join(", ")}으로 나가 주세요. 나머지 구역은 가장 가까운 출구를 이용해 주세요.`);
+  } else if (busy && calm && busy[1].wait - calm[1].wait >= 20) {
+    lines.push(`공연이 끝나면 가장 가까운 출구를 이용해 주세요. ${GATE_NAME[busy[0]] ?? busy[0]} 쪽은 끝난 직후 잠시 붐비니, 서두르지 않으셔도 됩니다.`);
   } else {
     lines.push("공연이 끝나면 가장 가까운 출구를 이용해 주세요. 출구마다 혼잡이 비슷합니다.");
   }
@@ -809,6 +820,7 @@ function renderRange(params) {
       $("range-note").textContent = `모든 경우를 합치면 ${Math.min(...all).toFixed(1)}분에서 ${Math.max(...all).toFixed(1)}분 사이입니다.`;
       state.range = { cols, results };
       renderReport();
+      renderFollow(params);
       return;
     }
     const n = names[i++];
@@ -820,6 +832,24 @@ function renderRange(params) {
     setTimeout(step, 0);
   };
   setTimeout(step, 0);
+}
+
+// 구역별 출구 배정을 따르는 비율별 결과: 0%(배정 없음)~100%
+function renderFollow(params) {
+  const s4 = state.runs?.S4?.sc;
+  if (!s4) { $("follow").hidden = true; return; }
+  const rows = [0, 0.3, 0.5, 0.7, 1].map((f) => {
+    const res = simulate(state.net, params, { ...s4, 배정_따름_비율: f });
+    return { f, q: Math.max(0, ...Object.values(res.maxQueue)), w: Math.max(0, ...Object.values(res.maxWait)), fin: res.finishS / 60 };
+  });
+  const top = Math.max(...rows.map((r) => r.q)) || 1;
+  $("follow-rows").innerHTML = rows.map((r) => `
+    <div class="frow"><span class="fl">${r.f ? `${Math.round(r.f * 100)}%가 따를 때` : "배정 없음"}</span>
+      <span class="ftrack"><i class="${level(r.w)}" style="width:${((r.q / top) * 100).toFixed(1)}%"></i></span>
+      <span class="fv">가장 긴 줄 <b>${num(r.q)}명</b> · 대기 ${fmtWait(r.w)} · 전원 ${r.fin.toFixed(1)}분</span></div>`).join("");
+  const half = rows.find((r) => r.f === 0.5);
+  $("follow-note").textContent = `절반만 따라도 가장 긴 줄이 ${num(rows[0].q)}명에서 ${num(half.q)}명으로 줄어듭니다. 배정한 구역 앞 안내 인력과 전광판 안내로 따르는 비율을 높이는 것이 핵심입니다.`;
+  $("follow").hidden = false;
 }
 
 // ---------------------------------------------------------------- ④ 보고서

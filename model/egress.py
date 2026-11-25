@@ -203,6 +203,21 @@ def simulate(net: Network, params: dict, scenario: dict | None = None, max_hours
     closed = set(scenario.get("닫는_문", []))
     zone_delay_min: dict[str, float] = scenario.get("구역_출발_지연_분", {})
     hops = next_hops(net, closed, params)
+    # 구역별 출구 배정: {구역 접두어(예: 'Z2-S05'): 게이트 홀(예: 'G-2-2')}. 배정된 관객은 다른 게이트 홀을 닫은 길로만 갑니다.
+    zone_gate: dict[str, str] = scenario.get("구역_게이트", {})
+    halls = sorted({n for link in net.links for n in (link.a, link.b) if n.startswith("G-")})
+    hops_by: dict[str, dict] = {"": hops}
+    for gate in sorted(set(zone_gate.values())):
+        if gate not in halls:
+            raise ValueError(f"배정한 게이트 {gate}가 연결망에 없습니다")
+        hops_by[gate] = next_hops(net, closed | (set(halls) - {gate}), params)
+
+    def gate_of(zone: str) -> str:
+        best = ""
+        for prefix in zone_gate:
+            if zone.startswith(prefix) and len(prefix) > len(best):
+                best = prefix
+        return zone_gate[best] if best else ""
 
     link_by_pair = {}
     for link in net.links:
@@ -218,19 +233,26 @@ def simulate(net: Network, params: dict, scenario: dict | None = None, max_hours
 
     # 출발 일정: 구역 인원을 premove 구간에 고르게 나눔 (+ 시나리오 구역 지연)
     p0, p1 = (0, 0) if scenario.get("동시_출발") else scenario.get("premove_min", params["premove_min"])
-    departures: dict[int, list[tuple[str, float]]] = defaultdict(list)
+    departures: dict[int, list[tuple[str, float, str]]] = defaultdict(list)
     for zone, people in net.zones.items():
         if people <= 0:
             continue
         delay_s = 60 * sum(v for prefix, v in zone_delay_min.items() if zone.startswith(prefix))
         start, end = delay_s + 60 * p0, delay_s + 60 * p1
         n_steps = max(1, round((end - start) / dt))
+        g = gate_of(zone)
+        # 배정을 따르는 비율(기본 1). 나머지는 배정 없이 가까운 길로 감
+        follow = float(scenario.get("배정_따름_비율", 1.0)) if g else 1.0
         for i in range(n_steps):
-            departures[int(round(start / dt)) + i].append((zone, people / n_steps))
+            if follow < 1.0:
+                departures[int(round(start / dt)) + i].append((zone, people / n_steps * follow, g))
+                departures[int(round(start / dt)) + i].append((zone, people / n_steps * (1.0 - follow), ""))
+            else:
+                departures[int(round(start / dt)) + i].append((zone, people / n_steps, g))
 
-    # 상태: 선(방향 포함)별 FIFO 줄, 도착 예정
-    queues: dict[tuple[str, str], float] = defaultdict(float)  # 선(방향) → 줄 선 인원
-    arrivals: dict[int, list[tuple[tuple[str, str], float]]] = defaultdict(list)
+    # 상태: 선(방향 포함)별 줄. 배정 게이트(없으면 '')별로 나눠 들고, 통과 인원은 줄 비율대로 나눔
+    queues: dict[tuple[str, str], dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    arrivals: dict[int, list[tuple[tuple[str, str], float, str]]] = defaultdict(list)
     passed_minute: dict[tuple[str, str], float] = defaultdict(float)
     max_queue: dict[str, float] = defaultdict(float)
     max_wait: dict[str, float] = defaultdict(float)
@@ -248,48 +270,55 @@ def simulate(net: Network, params: dict, scenario: dict | None = None, max_hours
     for step in range(limit):
         # 1) 도착: 다음 선의 줄에 서거나 OUT으로 나감
         out_now = 0.0
-        for pair, amount in arrivals.pop(step, []):
+        for pair, amount, g in arrivals.pop(step, []):
             if pair[1] == OUT:
                 out_now += amount
                 door_counts[pair[0]] += amount
                 door_out[pair[0]][step] += amount
             else:
-                for nxt, share in hops[pair[1]]:
-                    queues[(pair[1], nxt)] += amount * share
+                for nxt, share in hops_by[g][pair[1]]:
+                    queues[(pair[1], nxt)][g] += amount * share
         # 2) 출발: 구역에서 다음 선의 줄에 섬
-        for zone, amount in departures.pop(step, []):
-            for nxt, share in hops[zone]:
-                queues[(zone, nxt)] += amount * share
+        for zone, amount, g in departures.pop(step, []):
+            for nxt, share in hops_by[g][zone]:
+                queues[(zone, nxt)][g] += amount * share
         # 3) 통과: 선마다 통과 가능 인원만큼 내보냄
-        for pair, waiting in list(queues.items()):
+        for pair, by_gate in list(queues.items()):
+            waiting = sum(by_gate.values())
             if waiting <= 1e-9:
                 continue
             link = link_by_pair[pair]
             cap = cap_per_step(link)
             take = min(waiting, cap)
             remaining = waiting - take
-            queues[pair] = remaining
+            arrive = step + travel_steps(link)
+            for g, amt in list(by_gate.items()):
+                if amt <= 0:
+                    continue
+                t = take * (amt / waiting)
+                by_gate[g] = amt - t
+                arrivals[arrive].append((pair, t, g))
             if remaining > max_queue.get(name(pair), 0.0) + 1e-9:
                 max_queue[name(pair)] = remaining
                 max_wait[name(pair)] = remaining / cap * dt if cap > 0 else math.inf
-            arrivals[step + travel_steps(link)].append((pair, take))
             passed_minute[pair] += take
         done += out_now
         out_by_step.append(done)
         # 4) 1분마다 기록
         if (step + 1) * dt % 60 == 0:
             minute = int((step + 1) * dt // 60)
-            for pair in set(passed_minute) | {p for p, q in queues.items() if q > 1e-9}:
+            qsum = {p: sum(q.values()) for p, q in queues.items()}
+            for pair in set(passed_minute) | {p for p, q in qsum.items() if q > 1e-9}:
                 timeline.append(
                     {
                         "분": minute,
                         "선": name(pair),
                         "통과_인원": round(passed_minute.get(pair, 0.0), 1),
-                        "대기_인원": round(queues.get(pair, 0.0), 1),
+                        "대기_인원": round(qsum.get(pair, 0.0), 1),
                     }
                 )
             passed_minute.clear()
-        if done >= total - 1e-6 and not departures and not any(q > 1e-6 for q in queues.values()) and not arrivals:
+        if done >= total - 1e-6 and not departures and not any(sum(q.values()) > 1e-6 for q in queues.values()) and not arrivals:
             break
     else:
         raise RuntimeError(f"{max_hours}시간 안에 퇴장이 끝나지 않았습니다. 폭이 0인 선이 있는지 확인하세요.")

@@ -444,3 +444,12 @@ main .grid3 > .card:first-child { border-left: 0; padding-left: 0; }
 
 .topbar .about-link { margin-left: auto; font-size: 14px; font-weight: 700; color: var(--primary); text-decoration: none; padding: 8px 4px; white-space: nowrap; }
 .topbar .about-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.follow-rows { display: grid; gap: 8px; margin-top: 8px; }
+.frow { display: grid; grid-template-columns: 8.5em minmax(0, 1fr) 21em; gap: 12px; align-items: center; font-size: 14px; }
+.ftrack { height: 14px; background: var(--soft, #f4f6f9); border-radius: 4px; overflow: hidden; }
+.ftrack i { display: block; height: 100%; border-radius: 4px; background: var(--mid); }
+.ftrack i.ok { background: var(--ok); } .ftrack i.bad { background: var(--bad); }
+.frow .fv { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted); }
+.frow .fv b { color: var(--ink); }
+@media (max-width: 640px) { .frow { grid-template-columns: minmax(0, 1fr); gap: 4px; } }

@@ -134,6 +134,19 @@ export function simulate(net, params, scenario = {}, maxHours = 6) {
   const closed = new Set(scenario["닫는_문"] ?? []);
   const zoneDelay = scenario["구역_출발_지연_분"] ?? {};
   const hops = nextHops(net, closed, params);
+  // 구역별 출구 배정: {구역 접두어(예: 'Z2-S05'): 게이트 홀(예: 'G-2-2')}. 배정된 관객은 다른 게이트 홀을 닫은 길로만 갑니다.
+  const zoneGate = scenario["구역_게이트"] ?? {};
+  const halls = [...new Set(net.links.flatMap((l) => [l.a, l.b]).filter((n) => n.startsWith("G-")))].sort();
+  const hopsBy = { "": hops };
+  for (const gate of [...new Set(Object.values(zoneGate))].sort()) {
+    if (!halls.includes(gate)) throw new Error(`배정한 게이트 ${gate}가 연결망에 없습니다`);
+    hopsBy[gate] = nextHops(net, new Set([...closed, ...halls.filter((h) => h !== gate)]), params);
+  }
+  const gateOf = (zone) => {
+    let best = "";
+    for (const prefix of Object.keys(zoneGate)) if (zone.startsWith(prefix) && prefix.length > best.length) best = prefix;
+    return best ? zoneGate[best] : "";
+  };
 
   const linkByPair = new Map();
   for (const l of net.links) {
@@ -158,15 +171,28 @@ export function simulate(net, params, scenario = {}, maxHours = 6) {
     const start = delayS + 60 * p0;
     const end = delayS + 60 * p1;
     const n = Math.max(1, Math.round((end - start) / dt));
-    for (let i = 0; i < n; i++) push(departures, Math.round(start / dt) + i, [zone, people / n]);
+    const g = gateOf(zone);
+    // 배정을 따르는 비율(기본 1). 나머지는 배정 없이 가까운 길로 감
+    const follow = g ? Number(scenario["배정_따름_비율"] ?? 1) : 1;
+    for (let i = 0; i < n; i++) {
+      if (follow < 1) {
+        push(departures, Math.round(start / dt) + i, [zone, (people / n) * follow, g]);
+        push(departures, Math.round(start / dt) + i, [zone, (people / n) * (1 - follow), ""]);
+      } else {
+        push(departures, Math.round(start / dt) + i, [zone, people / n, g]);
+      }
+    }
   }
 
-  const queues = new Map(); // 선 → 줄 선 인원
-  const arrivals = new Map(); // 스텝 → [[선, 인원]]
-  const enqueue = (node, amount) => {
-    for (const [nxt, share] of hops[node]) {
+  const queues = new Map(); // 선 → Map(배정 게이트('' = 배정 없음) → 줄 선 인원)
+  const arrivals = new Map(); // 스텝 → [[선, 인원, 배정 게이트]]
+  const qsum = (m) => { let t = 0; for (const v of m.values()) t += v; return t; };
+  const enqueue = (node, amount, g) => {
+    for (const [nxt, share] of hopsBy[g][node]) {
       const k = `${node}|${nxt}`;
-      queues.set(k, (queues.get(k) ?? 0) + amount * share);
+      if (!queues.has(k)) queues.set(k, new Map());
+      const m = queues.get(k);
+      m.set(g, (m.get(g) ?? 0) + amount * share);
     }
   };
   const passedMinute = new Map();
@@ -183,33 +209,39 @@ export function simulate(net, params, scenario = {}, maxHours = 6) {
 
   for (let step = 0; step < limit; step++) {
     let outNow = 0;
-    for (const [k, amount] of arrivals.get(step) ?? []) {
+    for (const [k, amount, g] of arrivals.get(step) ?? []) {
       const [a, b] = k.split("|");
       if (b === OUT) {
         outNow += amount;
         doorCounts[a] = (doorCounts[a] ?? 0) + amount;
         (doorOutByStep[a] ??= [])[step] = (doorOutByStep[a][step] ?? 0) + amount;
       } else {
-        enqueue(b, amount);
+        enqueue(b, amount, g);
       }
     }
     arrivals.delete(step);
-    for (const [zone, amount] of departures.get(step) ?? []) enqueue(zone, amount);
+    for (const [zone, amount, g] of departures.get(step) ?? []) enqueue(zone, amount, g);
     departures.delete(step);
 
-    for (const [k, waiting] of [...queues]) {
+    for (const [k, byGate] of [...queues]) {
+      const waiting = qsum(byGate);
       if (waiting <= 1e-9) continue;
       const l = linkByPair.get(k);
       const c = cap(l);
       const name = label(k);
       const take = Math.min(waiting, c);
       const remaining = waiting - take;
-      queues.set(k, remaining);
+      const arrive = step + travel(l);
+      for (const [g, amt] of [...byGate]) {
+        if (amt <= 0) continue;
+        const t = take * (amt / waiting);
+        byGate.set(g, amt - t);
+        push(arrivals, arrive, [k, t, g]);
+      }
       if (remaining > (maxQueue[name] ?? 0) + 1e-9) {
         maxQueue[name] = remaining;
         maxWait[name] = c > 0 ? (remaining / c) * dt : Infinity;
       }
-      push(arrivals, step + travel(l), [k, take]);
       passedMinute.set(k, (passedMinute.get(k) ?? 0) + take);
     }
     doneCount += outNow;
@@ -217,18 +249,18 @@ export function simulate(net, params, scenario = {}, maxHours = 6) {
 
     if (((step + 1) * dt) % 60 === 0) {
       const minute = Math.floor(((step + 1) * dt) / 60);
-      const keys = new Set([...passedMinute.keys(), ...[...queues].filter(([, q]) => q > 1e-9).map(([k]) => k)]);
+      const keys = new Set([...passedMinute.keys(), ...[...queues].filter(([, q]) => qsum(q) > 1e-9).map(([k]) => k)]);
       for (const k of keys) {
         timeline.push({
           분: minute,
           선: label(k),
           통과_인원: Math.round((passedMinute.get(k) ?? 0) * 10) / 10,
-          대기_인원: Math.round((queues.get(k) ?? 0) * 10) / 10,
+          대기_인원: Math.round((queues.has(k) ? qsum(queues.get(k)) : 0) * 10) / 10,
         });
       }
       passedMinute.clear();
     }
-    const anyQueue = [...queues.values()].some((q) => q > 1e-6);
+    const anyQueue = [...queues.values()].some((q) => qsum(q) > 1e-6);
     if (doneCount >= total - 1e-6 && departures.size === 0 && !anyQueue && arrivals.size === 0) {
       finished = true;
       break;
