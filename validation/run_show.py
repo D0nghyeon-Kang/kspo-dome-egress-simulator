@@ -91,13 +91,13 @@ def curve_of(condition: dict) -> list[tuple[float, float]]:
     return [(float(m), f) for m, f in enumerate(condition["곡선_분별_누적비율"])]
 
 
-def evaluate(points, end: datetime, prediction: dict, uncertainty: int = 0) -> dict:
+def evaluate(points, end: datetime, prediction: dict, uncertainty: int = 0, cutoff: datetime | None = None) -> dict:
     """실측 인구(points)와 고정해 둔 예측을 비교합니다. 종료 시각을 ±uncertainty분 옮겼을 때 어느 조건이 가장 가까운지도 셉니다."""
     names = [c["이름"] for c in prediction["조건"]]
     curves = {c["이름"]: curve_of(c) for c in prediction["조건"]}
 
     def score_at(when: datetime):
-        obs = cp.observed_curve(points, when, HORIZON_MIN)
+        obs = cp.observed_curve(points, when, HORIZON_MIN, cutoff)
         pairs = [(m, f) for m, f, _ in obs["curve"] if 0 <= m <= SCORE_MIN]
         if not pairs:
             raise ValueError("종료 후 60분 안의 실측 점이 없습니다.")
@@ -253,7 +253,10 @@ def main() -> None:
         print(f"주의: 고정해 둔 예측({saved.relative_to(ROOT)})이 없어 지금 입력으로 계산했습니다. 실측을 본 뒤의 계산이라 사전 예측이 아닙니다.")
 
     try:
-        result = evaluate(points, end, prediction, args.uncertainty)
+        cutoff = cp.concurrent_cutoff(info, end)
+        if info.get("동시_행사_종료") and cutoff is None:
+            notes = [*notes, f"동시 공연이 종료 30분 안에 끝나({info['동시_행사_종료']}) 관객이 섞임: 참고용"] if isinstance(notes, list) else notes
+        result = evaluate(points, end, prediction, args.uncertainty, cutoff)
     except ValueError as err:
         raise SystemExit(f"비교할 수 없습니다: {err}") from err
     result.update({"공연": args.show, "종료_시각_추정": estimated, "자료_주의": notes,
@@ -265,7 +268,7 @@ def main() -> None:
     (out / "run_show.json").write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     # 그림과 표는 가장 가까운 조건이 아니라 늘 보정 시나리오(균등)로 그려, 회차끼리 같은 기준으로 봅니다
     fit = RUNS[artist][1]
-    summary, rows, mcurve = cp.compare(points, end, estimated, DATA_DIR, fit, WALK_MIN, HORIZON_MIN)
+    summary, rows, mcurve = cp.compare(points, end, estimated, DATA_DIR, fit, WALK_MIN, HORIZON_MIN, cp.concurrent_cutoff(info, end))
     cp.write_outputs(summary, rows, mcurve, out, f"{args.show} 퇴장 곡선 비교 ({fit})")
     print(f"저장: {out}")
 

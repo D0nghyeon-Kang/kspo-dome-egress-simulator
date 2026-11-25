@@ -9,10 +9,15 @@ async def main():
         await pg.wait_for_function("document.getElementById('v3-status').hidden===true", timeout=180000)
         await pg.add_style_tag(content=".subnav{display:none!important}")  # 캡처 위치를 예전과 같게
         await pg.wait_for_timeout(6000)
-        await pg.screenshot(path=O+"hero3d.png", clip={"x":32,"y":150,"width":1376,"height":750})
+        # 3D는 줄이 가장 긴 무렵(종료 후 약 9분 30초)으로 옮겨 기둥이 보이게 함
+        await pg.evaluate("(()=>{const sl=document.getElementById('pb-slider');sl.value=String(Math.round(sl.max*570/880));sl.dispatchEvent(new Event('input',{bubbles:true}));})()")
+        await pg.wait_for_timeout(3000)
+        await pg.set_viewport_size({"width":1440,"height":1040}); await pg.wait_for_timeout(2500)
+        await pg.screenshot(path=O+"hero3d.png", clip={"x":32,"y":266,"width":1376,"height":750})
+        await pg.set_viewport_size({"width":1440,"height":900}); await pg.wait_for_timeout(1000)
         # 평면도 재생 중간
         await pg.evaluate("document.querySelector(\".view-toggle [data-view='plan']\").click()"); await pg.wait_for_timeout(500)
-        await pg.evaluate("document.querySelector(\"#pb-play\").click()"); await pg.wait_for_timeout(4500)
+        await pg.evaluate("(()=>{const sl=document.getElementById('pb-slider');sl.value=String(Math.round(sl.max*570/880));sl.dispatchEvent(new Event('input',{bubbles:true}));})()"); await pg.wait_for_timeout(2500)
         await pg.screenshot(path=O+"hero2d.png", clip={"x":32,"y":270,"width":1376,"height":630})
         el = await pg.query_selector(".actions"); await el.scroll_into_view_if_needed(); await el.screenshot(path=O+"actions.png")
         await pg.evaluate("document.querySelector(\".steps [data-tab='compare']\").click()"); await pg.wait_for_timeout(1500)

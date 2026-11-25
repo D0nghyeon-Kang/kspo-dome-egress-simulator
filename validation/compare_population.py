@@ -75,12 +75,25 @@ def smooth(points):
     return out
 
 
-def observed_curve(points, end: datetime, horizon_min: int):
+def concurrent_cutoff(info: dict, end: datetime) -> datetime | None:
+    """shows.json의 동시_행사_종료(같은 공원 다른 공연 종료)를 비교 끝으로 씀.
+    이 공연 종료 30분 안에 끝나면 두 관객을 나눌 수 없어 자르지 않음(그 회차는 섞인 채 참고용으로만 봄)."""
+    text = info.get("동시_행사_종료")
+    if not text:
+        return None
+    cutoff = datetime.strptime(text, TIME_FMT)
+    return cutoff if cutoff > end + timedelta(minutes=30) else None
+
+
+def observed_curve(points, end: datetime, horizon_min: int, cutoff: datetime | None = None):
     """종료 후 분 → 빠진 비율. 기준은 종료 시각 직전 값, 바닥은 종료 60분 뒤~horizon 구간의 중앙값
-    (없으면 종료 후 최저값). 튀는 값은 3점 중앙값으로 누름."""
+    (없으면 종료 후 최저값). 튀는 값은 3점 중앙값으로 누름.
+    cutoff: 같은 공원의 다른 공연(예: 올림픽홀)이 끝나는 시각. 그 뒤 관측은 다른 관객이 섞이므로 버리고,
+    바닥도 그 앞에서만 잡는다(그 공연 관객 퇴장이 이 공연의 '빠진 인원'으로 잡히지 않게)."""
     points = smooth(points)
     before = [p for p in points if p[0] <= end]
-    after = [p for p in points if end <= p[0] <= end + timedelta(minutes=horizon_min)]
+    last = end + timedelta(minutes=horizon_min)
+    after = [p for p in points if end <= p[0] <= last and (cutoff is None or p[0] < cutoff)]
     if not before or len(after) < 2:
         raise ValueError("종료 시각 앞뒤의 실측 데이터가 부족합니다. --end와 수집 구간을 확인하세요.")
     base = before[-1][3]
@@ -139,8 +152,9 @@ def model_frac_at(curve, minute: float) -> float:
 
 # ---------------------------------------------------------------- 비교
 
-def compare(points, end: datetime, end_estimated: bool, data_dir: Path, scenario: str, walk_min: float, horizon_min: int):
-    obs = observed_curve(points, end, horizon_min)
+def compare(points, end: datetime, end_estimated: bool, data_dir: Path, scenario: str, walk_min: float, horizon_min: int,
+            cutoff: datetime | None = None):
+    obs = observed_curve(points, end, horizon_min, cutoff)
     params = egress.load_params(data_dir / "params.json")
     sc = params["scenarios"][scenario]
     res, mcurve = model_curve(data_dir, scenario, walk_min, params)
@@ -158,6 +172,7 @@ def compare(points, end: datetime, end_estimated: bool, data_dir: Path, scenario
     summary = {
         "종료_시각": end.strftime(TIME_FMT),
         "종료_시각_추정": end_estimated,
+        "비교_끝": None if cutoff is None else f"{cutoff.strftime(TIME_FMT)} (동시 공연 종료, 그 뒤 관측은 뺌)",
         "시나리오": scenario,
         "출발_범위_분": [0, 0] if sc.get("동시_출발") else sc.get("premove_min", params["premove_min"]),
         "공원_밖까지_도보_분(가정)": walk_min,
@@ -220,6 +235,7 @@ def main() -> None:
     ap.add_argument("--scenario", help="공연의 기본 시나리오를 재지정 (개별 CSV 기본값 S0)")
     ap.add_argument("--walk-min", type=float, default=5.0, help="외부 문에서 공원 밖까지 걷는 시간(분, 가정)")
     ap.add_argument("--horizon-min", type=int, default=90, help="종료 후 몇 분까지 볼지")
+    ap.add_argument("--cutoff", help='같은 공원 다른 공연의 종료 시각 "YYYY-MM-DD HH:MM". 그 뒤 관측은 비교에서 뺌 (shows.json 동시_행사_종료)')
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
 
@@ -228,6 +244,7 @@ def main() -> None:
         args.population = args.population or str(ROOT / "data" / "raw" / "population" / f"{args.show}.csv")
         info = json.loads((Path(__file__).parent / "shows.json").read_text(encoding="utf-8")).get(args.show, {})
         args.end = args.end or info.get("종료")
+        args.cutoff = args.cutoff or info.get("동시_행사_종료")
     if not args.population:
         raise SystemExit("--show 또는 --population을 넣어 주세요.")
     label = Path(args.population).stem
@@ -245,7 +262,10 @@ def main() -> None:
     if len(points) < 4:
         raise SystemExit(f"실측 데이터가 {len(points)}건뿐이라 비교할 수 없습니다.")
     end = datetime.strptime(args.end, TIME_FMT) if args.end else estimate_end(points)
-    summary, rows, mcurve = compare(points, end, not args.end, Path(args.data), scenario, args.walk_min, args.horizon_min)
+    cutoff = concurrent_cutoff({"동시_행사_종료": args.cutoff}, end)
+    if args.cutoff and cutoff is None:
+        print(f"동시 공연이 종료 30분 안에 끝나 관객이 섞입니다({args.cutoff}). 섞인 채로 비교하고, 결과는 참고용으로만 씁니다.")
+    summary, rows, mcurve = compare(points, end, not args.end, Path(args.data), scenario, args.walk_min, args.horizon_min, cutoff)
     write_outputs(summary, rows, mcurve, out, f"{label} 퇴장 곡선 비교 ({scenario})")
     print(json.dumps({k: summary[k] for k in ("종료_시각", "종료_시각_추정", "실측", "계산", "차이")}, ensure_ascii=False, indent=1))
     print(f"저장: {out}")
