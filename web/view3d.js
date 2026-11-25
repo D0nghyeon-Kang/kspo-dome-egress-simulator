@@ -424,6 +424,7 @@ export async function mount(host, plan, onProgress) {
     for (const g of gates) g.tag.style.visibility = narrow ? g.tag.style.visibility : "hidden";
     for (const it of items) {
       const m = it.ref;
+      if (m.off) { m.tag.style.visibility = "hidden"; continue; } // 자리도 차지하지 않게 겹침 계산에서 뺌
       v.set(m.p.x, m.p.y + it.tagH + 2.5, m.p.z).project(camera);
       m.hidden = v.z > 1;
       m.sx = ((v.x + 1) / 2) * W;
@@ -469,7 +470,9 @@ export async function mount(host, plan, onProgress) {
         const col = COLORS[key] ?? COLORS.open;
         m.pillar.material.color.setHex(col);
         m.disc.material.color.setHex(col);
-        m.h = Math.max(1, Math.min(40, Math.sqrt(s.q ?? 0) * 2.2));
+        // 기둥 높이는 줄 선 인원에 정비례(300명부터 같은 높이). 화면·기획서의 "기둥 높이 = 줄 선 인원" 설명과 맞춤
+        m.h = 1 + Math.min(300, s.q ?? 0) * 0.13;
+        m.off = !!s.baseShut; // 1층 문처럼 기본으로 닫아 둔 문은 이름표를 숨김
         m.tag.textContent = `${d} ${s.text ?? ""}`;
         m.tag.className = `tag3d ${key}${s.cls.includes("sel") ? " sel" : ""}`;
       }
@@ -478,6 +481,7 @@ export async function mount(host, plan, onProgress) {
         const open = ss.filter((s) => !s.cls.startsWith("shut"));
         const worst = ss.map((s) => s.cls.split(" ")[0]).sort((a, b) => (RANK[b] ?? 1) - (RANK[a] ?? 1))[0] ?? "open";
         const total = ss.reduce((t, s) => t + (s.n ?? 0), 0);
+        g.off = ss.length > 0 && ss.every((s) => s.baseShut);
         g.tag.className = `tag3d gate ${open.length ? worst : "shut"}`;
         g.tag.innerHTML = `<b>${g.name}</b> ${open.length ? `${Math.round(total).toLocaleString("ko-KR")}명` : "폐쇄"}`;
       }

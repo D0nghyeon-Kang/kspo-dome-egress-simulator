@@ -507,8 +507,13 @@ function gatePlace(link) {
   return `${side} ${g}(${ds[0]}~${ds[ds.length - 1]})`.trim();
 }
 
+// 실측(공원 인구) 문장은 실제 공연 배치 시나리오에서만 보입니다. 기본 운영(만석·0~10분) 결과 옆에 두면
+// "14.7분인데 실측은 40분?"처럼 서로 다른 조건의 숫자를 바로 비교하게 됩니다.
+const REAL_SHOWS = new Set(["S3", "R1120", "R1120C", "C1127", "R1127"]);
+function isRealShow(r) { return REAL_SHOWS.has(r.name); }
 function renderResult(elapsedStep) {
   const r = state.last;
+  $("truth-link").hidden = !(state.truthReady && isRealShow(r));
   const sc = r.sc;
   const excl = new Set(sc["제외_구역"] ?? []);
   $("cond-strip").innerHTML = [
@@ -762,11 +767,12 @@ $("pb-slider").addEventListener("input", (e) => {
 // 지금 재생 시점의 문별 상태 (평면도와 3D가 같이 씀)
 function doorStates() {
   const r = state.last, closed = new Set(r.sc["닫는_문"] ?? []);
+  const hidden = new Set(closed.size ? (r.sc["닫는_문"] ?? []).filter((d) => !shownClosed(r.sc).includes(d)) : []);
   const pb = state.pb, step = pb.step - 1;
   const out = {};
   for (const d of doorIds()) {
     const sel = d === state.selDoor ? " sel" : "";
-    if (closed.has(d)) { out[d] = { cls: "shut" + sel, text: "폐쇄", q: 0, n: 0 }; continue; }
+    if (closed.has(d)) { out[d] = { cls: "shut" + sel, text: "폐쇄", q: 0, n: 0, baseShut: hidden.has(d) }; continue; }
     const q = r.res.doorQueueByStep[d]?.[step] ?? 0;
     const n = pb.cum[d]?.[step] ?? 0;
     const prior = pb.cum[d]?.[step - Math.floor(60 / r.res.dt)] ?? 0;
@@ -1300,7 +1306,8 @@ async function renderTruth() {
   tabs.onclick = (e) => { const b = e.target.closest("[data-g]"); if (b) draw(b.dataset.g); };
   const all90 = names.map((n) => `${n} ${groups[n].map((s) => s.실측["90%_빠진_분"]).join("·")}분`).join(", ");
   $("truth-link").innerHTML = `올림픽공원 인구 순감소량의 90%에 도달한 시각은 ${esc(all90)}입니다. <a href="#truth">계산과 실측 비교 보기</a>`;
-  $("truth-link").hidden = false;
+  state.truthReady = true;
+  if (state.last) $("truth-link").hidden = !isRealShow(state.last);
   draw(names[names.length - 1]);
   $("truth-fine").textContent = `${v.주의} 관측 비율의 100%는 종료 무렵 공원 인구와 종료 60~90분 뒤 대표 인구의 차이입니다.`;
 }
