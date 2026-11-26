@@ -6,7 +6,7 @@ import { outsideFlow } from "./outside.js";
 import { parseCSV, readSeats, readLinks, mergeParams, simulate, summarize, departureWeights, showLayout } from "./egress.js";
 import { fiveMinuteExits } from "./departure-view.js";
 import { CELL, makeSpace, makeCrowd } from "./space.js";
-import { FLOW_SCALE, PX_PER_M, LEVEL, flowPaths, flowStyle, sourceRates, sectionBearing, makeFlowParticles, jamSpots, jamRadius, JAM_MIN } from "./flow.js";
+import { FLOW_SCALE, PX_PER_M, LEVEL, flowPaths, flowStyle, sourceRates, sectionBearing, sectionSpan, floorLayout, makeFlowParticles, jamSpots, jamRadius, JAM_MIN } from "./flow.js";
 
 const refAll = JSON.parse(readFileSync(new URL("./py_reference.json", import.meta.url), "utf8"));
 let failed = 0;
@@ -94,6 +94,9 @@ assert.equal(sectionBearing("S08"), 0);
 assert.equal(sectionBearing("S19"), 180);
 assert.equal(sectionBearing("S33") + sectionBearing("S34"), 0);
 assert.equal(sectionBearing("ACC"), null);
+// 2층 객석은 네 덩어리(북·동·남·서)이고 그 사이 모서리는 비어 있음: 구역이 모서리 통로(방위 48~57도 등)에 걸치지 않음
+assert.ok(sectionSpan("S11").a1 < 48.5 && sectionSpan("S12").a0 > 57.5 && sectionSpan("S15").a1 < 111.5 && sectionSpan("S16").a0 > 128);
+assert.ok(sectionSpan("S22").a1 < 232.5 && sectionSpan("S01").a0 > 249.5 && sectionSpan("S04").a1 < 302 && sectionSpan("S05").a0 > -49);
 assert.deepEqual(FLOW_SCALE.map(stop => stop.value), [0,10,20,30,40,50]);
 const dir = new URL("./data/real/", import.meta.url);
 const raw = (name) => readFileSync(new URL(name,dir),"utf8");
@@ -228,6 +231,33 @@ for (const [column, profile] of [[2,"uniform"],[3,"centered"]]) {
     for (let i = 0; i < 6000 && crowd.count; i++) crowd.step([], .05);
     assert.equal(crowd.count, 0);
   }
+  // 평면도 격자를 쓰면 그림에 그려진 구조를 따른다
+  const planMask = JSON.parse(readFileSync(new URL("./data/plan_mask.json", import.meta.url), "utf8"));
+  {
+    const layout = floorLayout(plan, sc["플로어"], sc["플로어_무대"]);
+    const space = makeSpace(plan, nodes, { closed: new Set(sc["닫는_문"]), floorExits: sc["플로어_출구"], mask: planMask, layout });
+    const { W, N, walk, slow, dist } = space;
+    const cellOf = (r, deg) => { const a = (deg * Math.PI) / 180; return Math.floor((plan.center[1] - r * Math.cos(a)) / CELL) * W + Math.floor((plan.center[0] + r * Math.sin(a)) / CELL); };
+    // 동쪽 객석 덩어리(방위 57~111도): 2층에서는 좌석이라 느린 곳, 1층에서는 벽. 예전처럼 계단실 방위(69도)로 객석을 뚫고 나가는 길이 없음
+    assert.equal(walk[N + cellOf(300, 84)], 1); assert.equal(slow[N + cellOf(300, 84)], 3);
+    assert.equal(walk[cellOf(300, 69)], 0); assert.equal(walk[cellOf(300, 84)], 0);
+    // 객석 사이 세로 통로(방위 90.75도)와 객석 뒤 가로 통로는 빠른 길
+    assert.equal(walk[N + cellOf(330, 90.75)], 1); assert.equal(slow[N + cellOf(330, 90.75)], 1);
+    assert.equal(walk[N + cellOf(367, 80)], 1); assert.equal(slow[N + cellOf(367, 80)], 1);
+    // 북동 모서리(방위 48~57도)는 객석이 없는 통로: 1층은 플로어에서 이어지고, 2층 객석은 아님
+    assert.equal(walk[cellOf(300, 52.5)], 1); assert.equal(walk[N + cellOf(300, 52.5)], 0);
+    // 객석 뒤 방들(반지름 372~462)은 벽이고 관중석 출입구 자리(방위 0도)만 뚫려 있음. 그 바깥이 복도
+    assert.equal(walk[N + cellOf(420, 12)], 0); assert.equal(walk[N + cellOf(420, 0)], 1); assert.equal(walk[N + cellOf(480, 12)], 1);
+    // 무대와 돌출 무대는 벽, 플로어 블록 안은 느린 곳, 블록 사이는 빠른 길
+    const { stage, blocks } = layout, at = (x, y) => Math.floor(y / CELL) * W + Math.floor(x / CELL);
+    assert.equal(walk[at(plan.center[0], plan.center[1])], 0, "돌출 무대");
+    if (walk[at(stage.x + stage.w / 2, stage.y + 12)] !== undefined) assert.equal(walk[at(stage.x + stage.w / 2, stage.y + 12)], 0, "무대");
+    const f2 = blocks.find((b) => b.id === "F2");
+    assert.equal(slow[at(f2.x + f2.w / 2, f2.y + f2.h / 3)], 3); assert.equal(walk[at(f2.x + f2.w / 2, f2.y + f2.h / 3)], 1);
+    // 어느 층에서든 밖까지 갈 수 있음
+    const far = [dist[at(f2.x + f2.w / 2, f2.y + f2.h / 3)], dist[N + cellOf(300, 84)], dist[2 * N + cellOf(440, 6)]];
+    assert.ok(far.every(Number.isFinite), String(far));
+  }
   // 사람 입자는 계산 모델의 경로를 따른다: 문별로 나간 입자 비율이 모델의 문별 인원 비율과 같고, 길을 잃는 입자가 없다.
   // 1층 문을 모두 닫은 경우(로이킴 배치 그대로), 1-2·1-3문을 연 경우(2·3층 관객 일부가 계단실로 1층에 내려감),
   // 구역별 출구 배정(S4: 배정된 구역은 가까운 게이트가 아니라 배정 게이트로 감)을 모두 본다
@@ -237,9 +267,20 @@ for (const [column, profile] of [[2,"uniform"],[3,"centered"]]) {
     const total = (series) => Object.values(series).reduce((sum, v) => sum + v, 0);
     const sources = [...sourceRates(flowPaths(plan, { nodes, floor: scenario["플로어"] ?? {} }, runKeys), Object.fromEntries(runKeys.map((k) => [k, total(run.linkPassByStep[k])]))).values()];
     assert.ok(sources.every((s) => s.outs.length), "출발 구역마다 처음 가는 점이 있어야 함");
-    const space = makeSpace(plan, nodes, { closed: new Set(shut), floorExits: scenario["플로어_출구"] ?? null });
+    // 화면과 같은 공간: 평면도 그림에서 읽은 객석·통로 격자와 플로어 구조물(무대·블록)을 벽과 길로 씀
+    const space = makeSpace(plan, nodes, { closed: new Set(shut), floorExits: scenario["플로어_출구"] ?? null, mask: planMask, layout: floorLayout(plan, scenario["플로어"], scenario["플로어_무대"]) });
     const crowd = makeCrowd(space, 6000, run.routes, { routesBy: run.routesBy, zoneGate: run.zoneGate });
-    for (let i = 0; i < 700; i++) crowd.step(sources, .05);
+    const lowShut = Object.keys(plan.levels).every((door) => shut.includes(door));
+    for (let i = 0; i < 700; i++) {
+      crowd.step(sources, .05);
+      if (i % 25 === 0) for (let k = 0; k < crowd.count; k++) {
+        assert.equal(space.walk[crowd.cell(k)], 1, "벽이나 구조물 안에 들어간 입자");
+        // 1층 문이 모두 닫힌 조건: 1층에 있는 입자는 플로어·모서리 통로 아니면 계단실로 가는 길 위에만 있음(1층 복도를 돌지 않고 자기 계단실에서 2층으로 올라감)
+        if (lowShut && crowd.level[k] === 0 && Math.hypot(crowd.x[k] - plan.center[0], crowd.y[k] - plan.center[1]) > 372) {
+          assert.ok(crowd.rising(k) && space.climbAt(crowd.x[k], crowd.y[k]) >= 0, "1층 복도를 돌아다니는 입자");
+        }
+      }
+    }
     for (let i = 0; i < 8000 && crowd.count; i++) crowd.step([], .05);
     const out = Object.values(crowd.outBy).reduce((sum, n) => sum + n, 0);
     assert.ok(crowd.made > 4000, `입자 ${crowd.made}개`);

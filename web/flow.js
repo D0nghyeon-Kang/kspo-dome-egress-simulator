@@ -17,7 +17,9 @@ export const PX_PER_M = 8.36; // 평면도 그림 1m
 export const LEVEL = { floor: .3, concourse: 5.5, upperStair: 6.2 }; // 층 높이(m): 1층 플로어·1층 문, 2층 복도·2층 문, 3층 계단 아래쪽
 export const FLOOR_CUT = .42; // 플로어 귀퉁이 블록의 깎은 모서리 크기(블록 폭에 대한 비율, 예매처 좌석도 그림)
 export const THRUST_M = 3.2; // 플로어 한가운데 하트 모양 돌출 무대의 반폭(m, 예매처 좌석도 그림)
-export const MIN_RATE = .2; // 이보다 적게 지나는 길은 그리지 않는다(명/분)
+export const MIN_RATE = .2;
+// 하트 모양 돌출 무대. 중심 (0, 0), 반폭 약 1. 볼록한 쪽이 위(-y). 곡선 두 개의 조절점: 아래 끝 → 왼쪽 → 가운데 홈 → 오른쪽 → 아래 끝
+const HEART = [[0, .95], [-1.45, .05], [-.8, -1.15], [0, -.42], [.8, -1.15], [1.45, .05], [0, .95]]; // 이보다 적게 지나는 길은 그리지 않는다(명/분)
 
 // 통과량 → 띠의 굵기(도면 픽셀)와 색. 3D에서도 같은 값을 쓴다.
 export function flowStyle(rate) {
@@ -32,7 +34,7 @@ export function flowStyle(rate) {
 // 건물 중심에서의 거리(도면 픽셀). 평면도와 3D 모델에서 잰 값: 플로어 ~195, 2층 객석 215~372, 3층 객석 402~
 const R = {
   floorEdge: 195, floorRing: 207, // 플로어 가장자리와 그 바깥을 도는 1층 통로
-  lower: [215, 372], lowerMid: 300, // 2층 객석(S01~S22)
+  lower: [200, 361], lowerMid: 290, // 2층 객석(S01~S22). 안쪽 끝은 FLOOR_R
   upper: [402, 468], upperMid: 440, // 3층 객석(S23~S52) 가운데 3D 모델에서 보이는 부분
   corridor: 490, // 2층 복도(객석 뒤 방들과 바깥벽 사이)
   gate: 520, // 게이트 홀
@@ -51,12 +53,64 @@ function arc(plan, r, from, to) {
   const n = Math.max(1, Math.ceil(Math.abs(turn) / 5));
   return Array.from({ length: n + 1 }, (_, i) => polar(plan, r, from + (turn * i) / n));
 }
-// 좌석 구역 번호 → 방위각(북쪽 0도·시계 방향). S08과 S33·S34 사이가 북쪽(2-2문), S19와 S48·S49 사이가 남쪽(무대 뒤).
-// 구역별 출입구 판독표(zone_exit_links.csv)의 평균 방위각과 맞춘 값이다.
+// 2층 객석은 네 덩어리(북·동·남·서)이고 그 사이 모서리 네 곳은 비어 있다(플로어에서 나가는 통로). 평면도 그림에서 잰 값:
+// [첫 구역 번호, 구역 수, 시작 방위각, 끝 방위각]. 덩어리 안의 구역은 같은 폭으로 나눈다.
+// 객석의 안쪽 끝은 3D 모델에 맞춘다(FLOOR_R). 3D 모델의 표면 높이로 재면 190~208px이고, 평면도 그림은 북쪽 약 205,
+// 동·서 약 180, 남쪽 약 165px로 조금 더 안쪽까지 그려져 있다. 구역 범위가 모델의 객석보다 넓게 칠해지지 않게 모델 쪽을 따른다.
+export const FLOOR_R = 200; // 플로어 반지름 = 2층 객석의 안쪽 끝(도면 픽셀, 약 24m)
+const LOWER_GROUPS = [
+  [5, 7, -48.25, 48.25], // 북: S05~S11 (2-2문 쪽)
+  [12, 4, 57.5, 111], // 동: S12~S15
+  [16, 7, 128.25, 231.75], // 남: S16~S22 (무대 뒤)
+  [1, 4, 249.5, 301.5], // 서: S01~S04
+];
+// 좌석 구역이 평면도에서 차지하는 범위 {a0, a1: 방위각(북쪽 0도·시계 방향), r0, r1: 반지름, upper: 3층 여부}. 번호 없는 구역은 null.
+// 3층(S23~S52)은 한 바퀴를 같은 폭으로 나눈다. S08과 S33·S34 사이가 북쪽(2-2문), S19와 S48·S49 사이가 남쪽(무대 뒤).
+export function sectionSpan(section) {
+  const found = /^S(\d+)$/.exec(section);
+  if (!found) return null;
+  const k = Number(found[1]);
+  if (k > LOWER_SECTIONS) {
+    const mid = (k - 33.5) * (360 / UPPER_SECTIONS), half = 180 / UPPER_SECTIONS - .7;
+    return { a0: mid - half, a1: mid + half, r0: R.upper[0], r1: R.upper[1], upper: true };
+  }
+  const [first, count, from, to] = LOWER_GROUPS.find(([f, c]) => k >= f && k < f + c);
+  const width = (to - from) / count, mid = from + (k - first + .5) * width;
+  return { a0: mid - width / 2 + .6, a1: mid + width / 2 - .6, r0: FLOOR_R, r1: R.lower[1], upper: false };
+}
+// 좌석 구역 번호 → 가운데 방위각
 export function sectionBearing(section) {
-  const k = /^S(\d+)$/.exec(section)?.[1];
-  if (k == null) return null;
-  return Number(k) <= LOWER_SECTIONS ? (Number(k) - 8) * (360 / LOWER_SECTIONS) : (Number(k) - 33.5) * (360 / UPPER_SECTIONS);
+  const span = sectionSpan(section);
+  return span ? (span.a0 + span.a1) / 2 : null;
+}
+
+// 플로어 배치를 도면 픽셀로 옮긴다: 블록 모양들, 무대(개략), 돌출 무대. 블록 위치가 없는 배치면 null.
+// floor: 시나리오의 플로어 {블록: {좌석, 위치: [동쪽 m, 북쪽 m], 크기, 깎은_모서리}}, thrust: 시나리오의 플로어_무대
+// 무대는 자료에 없어 블록 남쪽 끝에서 STAGE_GAP_M 띄우고 블록 전체 폭의 STAGE_WIDTH만큼, 깊이 STAGE_DEPTH_M로 그린다.
+const STAGE_GAP_M = 1.5, STAGE_DEPTH_M = 9, STAGE_WIDTH = .72;
+export function floorLayout(plan, floor, thrust = null) {
+  const blocks = Object.entries(floor ?? {}).filter(([, spec]) => spec?.["위치"]).map(([id, spec]) => {
+    const [bw, bh] = spec["크기"] ?? [7.6, 10];
+    return {
+      id, seats: Number(spec["좌석"]), kind: "rect",
+      x: plan.center[0] + (spec["위치"][0] - bw / 2) * PX_PER_M, y: plan.center[1] - (spec["위치"][1] + bh / 2) * PX_PER_M, w: bw * PX_PER_M, h: bh * PX_PER_M,
+      cuts: blockCuts(spec).map((c) => ({ corner: c.corner, sx: c.sx * PX_PER_M, sy: c.sy * PX_PER_M })),
+      hole: thrust ? { x: plan.center[0], y: plan.center[1], r: .8 * THRUST_M * PX_PER_M } : null, // 돌출 무대가 있는 공연만
+    };
+  });
+  if (!blocks.length) return null;
+  const west = Math.min(...blocks.map((b) => b.x)), east = Math.max(...blocks.map((b) => b.x + b.w)), south = Math.max(...blocks.map((b) => b.y + b.h));
+  const width = (east - west) * STAGE_WIDTH;
+  return {
+    blocks,
+    stage: { x: (west + east) / 2 - width / 2, y: south + STAGE_GAP_M * PX_PER_M, w: width, h: STAGE_DEPTH_M * PX_PER_M },
+    thrust: thrust ? { x: plan.center[0], y: plan.center[1], r: .8 * THRUST_M * PX_PER_M, size: THRUST_M * PX_PER_M } : null,
+  };
+}
+// 하트 모양 돌출 무대의 SVG 경로. 볼록한 쪽이 무대(남쪽 = y가 큰 쪽)를 향한다
+export function heartPath(x, y, size) {
+  const [p0, a1, a2, p1, b1, b2, p2] = HEART.map(([hx, hy]) => `${(x - hx * size).toFixed(1)},${(y - hy * size).toFixed(1)}`);
+  return `M${p0}C${a1} ${a2} ${p1}C${b1} ${b2} ${p2}Z`;
 }
 
 // 선(key = "출발점|도착점")마다 도면 위의 꺾은선을 만든다.
@@ -65,7 +119,8 @@ export function sectionBearing(section) {
 // plan.levels: {문ID: 높이} — 1층 문은 플로어 높이. info: { nodes: {점ID: {deg, r}}, floor: {블록: {위치: [동쪽 m, 북쪽 m], 크기}}, thrust: 돌출 무대(시나리오의 플로어_무대) }
 // 위치를 알 수 없는 선은 건너뛴다.
 export function flowPaths(plan, info, keys) {
-  const nodes = info?.nodes ?? {}, floor = info?.floor ?? {}, thrust = !!info?.thrust;
+  const nodes = info?.nodes ?? {}, floor = info?.floor ?? {};
+  const blockOf = Object.fromEntries((floorLayout(plan, floor, info?.thrust)?.blocks ?? []).map((block) => [block.id, block]));
   const pairs = keys.map((k) => k.split("|"));
   const gateBearing = (gate) => {
     const doors = pairs.filter(([a, b]) => a === gate && plan.doors[b]).map(([, b]) => plan.doors[b]);
@@ -89,7 +144,7 @@ export function flowPaths(plan, info, keys) {
     let path = null;
     if (zone) {
       const [, level, section] = zone;
-      const deg = sectionBearing(section);
+      const span = sectionSpan(section), deg = span && (span.a0 + span.a1) / 2;
       if (level === "1") {
         // 플로어 블록(1층 높이): 블록을 나눈 칸의 위치에서 플로어 가장자리를 지나 둘레 계단실로
         const spec = floor[section], exit = nodes[b];
@@ -97,30 +152,23 @@ export function flowPaths(plan, info, keys) {
         const [bw, bh] = spec["크기"] ?? [7.6, 10], cell = /^FX(\d)(\d)$/.exec(zone[3]), n = 3;
         const px = (x, y) => [plan.center[0] + x * PX_PER_M, plan.center[1] - y * PX_PER_M]; // 동쪽·북쪽 m → 도면 픽셀
         const start = px(spec["위치"][0] + (cell ? ((+cell[1] + .5) / n - .5) * bw : 0), spec["위치"][1] + (cell ? ((+cell[2] + .5) / n - .5) * bh : 0));
-        const corner = px(spec["위치"][0] - bw / 2, spec["위치"][1] + bh / 2);
         path = {
           points: [pt(start, F, 10), pt(polar(plan, R.floorEdge, exit.deg), F, 8), pt(at(b), F, 7)],
-          shape: {
-            kind: "rect", x: corner[0], y: corner[1], w: bw * PX_PER_M, h: bh * PX_PER_M, level: F, tier: 1,
-            cuts: blockCuts(spec).map((c) => ({ corner: c.corner, sx: c.sx * PX_PER_M, sy: c.sy * PX_PER_M })),
-            hole: thrust ? { x: plan.center[0], y: plan.center[1], r: .8 * THRUST_M * PX_PER_M } : null, // 돌출 무대가 있는 공연만
-          },
-          group: section,
+          shape: { ...blockOf[section], level: F, tier: 1 }, group: section,
         };
       } else {
         const end = at(b);
         if (!end) continue;
-        const upper = level === "3", [r0, r1] = upper ? R.upper : R.lower, mid = upper ? R.upperMid : R.lowerMid;
+        const upper = level === "3", [r0, r1] = span ? [span.r0, span.r1] : upper ? R.upper : R.lower, mid = upper ? R.upperMid : R.lowerMid;
         const endH = upper ? LEVEL.upperStair : C;
         if (deg == null) {
           // 장애인석·BOX처럼 번호가 없는 구역: 가는 곳 바로 앞의 객석에서 시작
           const start = polar(plan, upper ? mid + 12 : r1 - 14, nodes[b].deg);
           path = { points: [pt(start, null, 10), pt(end, endH, 6)], shape: { kind: "dot", x: start[0], y: start[1], r: 13, tier: upper ? 3 : 2 }, group: a };
         } else {
-          const half = 180 / (upper ? UPPER_SECTIONS : LOWER_SECTIONS) - .7;
           path = {
             points: [pt(polar(plan, mid, deg), null, upper ? 26 : 34), pt(polar(plan, upper ? r0 + 6 : r1 - 6, deg), null, 14), pt(end, endH, 6)],
-            shape: { kind: "sector", r0, r1, a0: deg - half, a1: deg + half, tier: upper ? 3 : 2 }, group: section,
+            shape: { kind: "sector", r0, r1, a0: span.a0, a1: span.a1, tier: upper ? 3 : 2 }, group: section,
           };
         }
       }
@@ -307,16 +355,7 @@ export function inBlock({ x, y, w, h, cuts, hole }, px, py) {
   }
   return !hole || Math.hypot(px - hole.x, py - hole.y) > hole.r;
 }
-// 하트 모양 돌출 무대. 중심 (0, 0), 반폭 약 s. 볼록한 쪽이 위(-y). 곡선 두 개의 조절점(s의 배수): 아래 끝 → 왼쪽 → 가운데 홈 → 오른쪽 → 아래 끝
-const HEART = [[0, .95], [-1.45, .05], [-.8, -1.15], [0, -.42], [.8, -1.15], [1.45, .05], [0, .95]];
-function traceHeart(ctx, s) {
-  const [p0, a1, a2, p1, b1, b2, p2] = HEART.map(([x, y]) => [x * s, y * s]);
-  ctx.beginPath();
-  ctx.moveTo(...p0);
-  ctx.bezierCurveTo(...a1, ...a2, ...p1);
-  ctx.bezierCurveTo(...b1, ...b2, ...p2);
-  ctx.closePath();
-}
+
 // 같은 하트의 테두리 점 목록(곡선마다 n칸). 3D에서 무대를 세울 때 쓴다
 export function heartOutline(s, n = 14) {
   const out = [];
@@ -359,33 +398,6 @@ export function drawFlowOn(canvas, plan) {
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    // 0) 플로어 배치(예매처 좌석도 모양): 블록 테두리와 이름, (있으면) 가운데 돌출 무대. 사람이 없어도 항상 그린다
-    const blocks = [...sourceRates(paths, rates)].filter(([, s]) => s.shape.kind === "rect");
-    if (blocks.length) {
-      ctx.font = "700 20px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      for (const [name, { shape }] of blocks) {
-        traceShape(ctx, plan, shape);
-        ctx.fillStyle = "rgba(190,60,70,.16)";
-        ctx.fill();
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = "rgba(150,40,55,.85)";
-        ctx.stroke();
-        ctx.fillStyle = "rgba(110,25,40,.9)";
-        const [nx, ny] = outlineCenter(blockOutline(shape)); // 이름은 블록의 무게중심에(크게 깎인 블록에서도 안쪽에 놓이게)
-        upright(ctx, nx, ny, () => ctx.fillText(name, 0, 0));
-      }
-      // 가운데 하트 모양 돌출 무대(있는 공연만): 볼록한 쪽이 무대(남쪽)를 향한다
-      if (blocks.some(([, s]) => s.shape.hole)) upright(ctx, plan.center[0], plan.center[1], () => {
-        traceHeart(ctx, THRUST_M * PX_PER_M);
-        ctx.fillStyle = "rgb(84,94,122)";
-        ctx.fill();
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = "#fff";
-        ctx.stroke();
-      });
-    }
     // 1) 출발하는 좌석 구역: 그 구역에서 지금 나오는 인원의 색으로 칠한다
     for (const { shape, rate } of sourceRates(paths, rates).values()) {
       if (rate < MIN_RATE) continue;
