@@ -548,3 +548,14 @@ main .grid3 > .card:first-child { border-left: 0; padding-left: 0; }
 .dep-axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .dep-axis span:first-child { transform: none; } .dep-axis span:last-child { transform: translateX(-100%); }
 @media (prefers-reduced-motion: reduce) { .dep-track i { transition: none; } }
+
+/* 평면도 위 플로어 구조: 무대·블록·돌출 무대. 흐름을 꺼도 보인다 */
+.floor-plan { pointer-events: none; }
+.fp-stage { fill: #2b3550; }
+.fp-stage-t { fill: #fff; font-size: 26px; font-weight: 700; letter-spacing: 1px; text-anchor: middle; dominant-baseline: central; }
+.fp-block { fill: #f4d9dc; stroke: #96283a; stroke-width: 2.5; stroke-linejoin: round; }
+.fp-block.off { fill: #eef0f4; stroke: #a9b1c0; stroke-dasharray: 6 5; }
+.fp-block-t { fill: #6e1928; font-size: 22px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.fp-thrust { fill: #545e7a; stroke: #fff; stroke-width: 3; }
+.fp-stair rect { fill: #fff; stroke: #2b3550; stroke-width: 2; }
+.fp-stair text { fill: #2b3550; font-size: 17px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }

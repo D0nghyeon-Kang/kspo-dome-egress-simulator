@@ -3,7 +3,7 @@
 import { parseCSV, readSeats, readLinks, mergeParams, simulate, summarize, OUT } from "./egress.js";
 import { outsideFlow } from "./outside.js";
 import { fiveMinuteExits, PROFILE_NAMES, renderExitChart, setExitCursor, showObservation } from "./departure-view.js";
-import { FLOW_SCALE, PX_PER_M, LEVEL, MIN_RATE, flowPaths, drawFlowOn, sourceRates, jamSpots, drawJamsOn, blockOutline, blockCuts, outlineCenter } from "./flow.js";
+import { FLOW_SCALE, PX_PER_M, LEVEL, MIN_RATE, flowPaths, drawFlowOn, sourceRates, jamSpots, drawJamsOn, blockOutline, blockCuts, outlineCenter, floorLayout, heartPath } from "./flow.js";
 import { makeSpace, makeCrowd, drawCrowdOn } from "./space.js";
 
 const $ = (id) => document.getElementById(id);
@@ -81,6 +81,7 @@ async function loadDataset(id) {
   state.net = { zones: readSeats(state.seatsRows), links: readLinks(parseCSV(links)) };
   state.params = mergeParams(JSON.parse(params));
   state.layout = await loadText(base + "layout.json").then(JSON.parse).catch(() => null);
+  state.planMask ??= await loadText("data/plan_mask.json").then(JSON.parse).catch(() => null); // 평면도 그림에서 읽은 객석·통로 격자
   state.outside ??= await loadText("data/outside.json").then(JSON.parse).catch(() => null);
   state.nodes = await loadText(base + "id_map.csv")
     .then((t) => Object.fromEntries(parseCSV(t).filter((r) => r["모델ID"] !== "-" && r["반지름_m"])
@@ -173,6 +174,7 @@ $("preset").addEventListener("change", (e) => {
   $("preset-note").textContent = sc["입력_근거"] ?? "";
   $("preset-note").hidden = !sc["입력_근거"];
   drawSeatMap();
+  drawDoorPicker(); // 출입문 평면도에도 플로어 구조를 다시 그린다
   updateSummary();
 });
 $("toggle-seatmap").addEventListener("click", () => {
@@ -272,6 +274,7 @@ function toggleSection(e) {
   $("preset").value = "all";
   $("preset-note").hidden = true;
   drawSeatMap();
+  drawDoorPicker();
   updateSummary();
 }
 $("seat-map").addEventListener("click", toggleSection);
@@ -307,13 +310,35 @@ function chipPos(d, gap) {
   if (["E-10", "E-11", "E-12"].includes(d)) return [770 + (x - 770) * gap, y + 150];
   return [x + (x < 0 ? -60 : 60), 600 + (y - 600) * gap];
 }
+// 평면도 위의 플로어 구조: 무대(개략), 블록과 이름, 돌출 무대. 플로어 블록 배치가 있는 공연 조건에서만 그린다.
+// 퇴장 흐름을 꺼도 보이게 흐름 그림판이 아니라 평면도의 한 층으로 둔다.
+function floorMarkup(sc) {
+  const layout = floorLayout(PLAN, sc?.["플로어"], sc?.["플로어_무대"]);
+  if (!layout) return "";
+  const excl = new Set(sc["제외_구역"] ?? []), { stage, thrust } = layout;
+  let svg = `<rect class="fp-stage" x="${stage.x.toFixed(1)}" y="${stage.y.toFixed(1)}" width="${stage.w.toFixed(1)}" height="${stage.h.toFixed(1)}" rx="6"/><text class="fp-stage-t" x="${(stage.x + stage.w / 2).toFixed(1)}" y="${(stage.y + stage.h / 2).toFixed(1)}">STAGE</text>`;
+  for (const b of layout.blocks) {
+    const rim = blockOutline(b), [tx, ty] = outlineCenter(rim);
+    svg += `<path class="fp-block${excl.has(b.id) ? " off" : ""}" d="${rim.map((p, k) => `${k ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("")}Z"/><text class="fp-block-t" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}">${esc(b.id)}</text>`;
+  }
+  if (thrust) svg += `<path class="fp-thrust" d="${heartPath(thrust.x, thrust.y, thrust.size)}"/>`;
+  // 플로어 관객이 쓰는 계단실: 모서리 통로 끝에서 이 계단으로 2층에 올라간다(1층 문을 연 조건이면 1층 복도로도 이어진다)
+  for (const id of sc["플로어_출구"] ?? Object.keys(state.nodes ?? {}).filter((k) => /^FX-/.test(k))) {
+    const n = state.nodes?.[id];
+    if (!n) continue;
+    const a = (n.deg * Math.PI) / 180, x = PLAN.center[0] + n.r * Math.sin(a), y = PLAN.center[1] - n.r * Math.cos(a);
+    svg += `<g class="fp-stair"><rect x="${(x - 40).toFixed(1)}" y="${(y - 17).toFixed(1)}" width="80" height="34" rx="17"/><text x="${x.toFixed(1)}" y="${y.toFixed(1)}">계단 ↑2층</text></g>`;
+  }
+  return `<g class="floor-plan" aria-label="플로어 배치">${svg}</g>`;
+}
 function planImage() {
   return `<image href="${PLAN.src}" x="0" y="0" width="${PLAN.w}" height="${PLAN.h}" preserveAspectRatio="xMidYMid meet" opacity="0.9"/>`;
 }
-function planMarkup(chipFor, { sub = false, size = "normal", floor = true } = {}) {
+// sc: 플로어 구조를 함께 그릴 공연 조건(없으면 평면도만)
+function planMarkup(chipFor, { sub = false, size = "normal", floor = true, sc = null } = {}) {
   const z = CHIP_SIZES[size];
   const W = z.W, H = sub ? z.H + 32 : z.H;
-  let svg = floor ? planImage() : "";
+  let svg = floor ? planImage() + floorMarkup(sc) : "";
   if (size === "normal") for (const [label, x, y] of PLAN.gates) svg += `<g class="gpill"><rect x="${x - 170}" y="${y - 26}" width="340" height="52" rx="26"/><text x="${x}" y="${y + 11}">${label}</text></g>`;
   for (const d of doorIds()) {
     const p = PLAN.doors[d];
@@ -329,7 +354,7 @@ const PLAN_VIEW_LARGE = "-460 -150 2480 2080";
 
 function drawDoorPicker() {
   $("door-map").setAttribute("viewBox", PLAN_VIEW_LARGE);
-  $("door-map").innerHTML = planMarkup((d) => ({ cls: state.closed.has(d) ? "shut" : "open" }), { size: "large" });
+  $("door-map").innerHTML = planMarkup((d) => ({ cls: state.closed.has(d) ? "shut" : "open" }), { size: "large", sc: { "플로어": state.floor, "플로어_무대": state.thrust, "제외_구역": [...state.unsold] } });
 }
 function toggleDoor(e) {
   const g = e.target.closest("[data-door]");
@@ -801,7 +826,7 @@ function linkRates() {
   return rates;
 }
 function prepareFlowMap() {
-  $("plan").innerHTML = planImage() + `<foreignObject id="flow-layer" width="${PLAN.w}" height="${PLAN.h}" pointer-events="none"><div xmlns="http://www.w3.org/1999/xhtml" id="flow-stack"><canvas id="flow-surface" aria-hidden="true"></canvas><canvas id="flow-particles" aria-hidden="true"></canvas></div></foreignObject><g id="plan-chips"></g>`;
+  $("plan").innerHTML = planImage() + `<g id="plan-floor"></g><foreignObject id="flow-layer" width="${PLAN.w}" height="${PLAN.h}" pointer-events="none"><div xmlns="http://www.w3.org/1999/xhtml" id="flow-stack"><canvas id="flow-surface" aria-hidden="true"></canvas><canvas id="flow-particles" aria-hidden="true"></canvas></div></foreignObject><g id="plan-chips"></g>`;
   state.paintParticles = drawCrowdOn($("flow-particles"), PLAN);
   state.paintFlow = drawFlowOn($("flow-surface"), PLAN);
   $("flow-ramp").style.backgroundImage = `linear-gradient(90deg, ${FLOW_SCALE.map(s => `rgb(${s.rgb.join(",")})`).join(",")})`;
@@ -816,7 +841,8 @@ function drawPlan() {
   $("plan").setAttribute("viewBox", phone ? PLAN_VIEW_LARGE : PLAN.view);
   $("plan").classList.toggle("editable", state.view === "현재");
   const chips = $("plan-chips");
-  (chips ?? $("plan")).innerHTML = planMarkup((d) => states[d] ?? { cls: "open" }, { sub: true, size: phone ? "large" : "normal", floor: !chips });
+  (chips ?? $("plan")).innerHTML = planMarkup((d) => states[d] ?? { cls: "open" }, { sub: true, size: phone ? "large" : "normal", floor: !chips, sc: state.last.sc });
+  if ($("plan-floor")) $("plan-floor").innerHTML = floorMarkup(state.last.sc); // 흐름을 꺼도 플로어 구조는 보인다
   if (state.paintFlow) {
     $("flow-layer").style.display = showFlow ? "" : "none";
     // 움직임을 줄인 환경에서는 입자 대신 띠와 화살촉으로 그린다
@@ -863,8 +889,11 @@ function flowTick(now) {
 // 공간(벽·열린 곳·출구)은 닫은 문과 플로어 출구 구성이 같으면 다시 쓴다. 사람 입자는 재생을 새로 만들 때마다 새로 시작
 function crowdFor(r) {
   const closed = [...(r.sc["닫는_문"] ?? [])].sort(), floorExits = r.sc["플로어_출구"] ?? null;
-  const id = `${$("dataset").value}|${closed.join(",")}|${floorExits?.join(",") ?? "*"}`;
-  if (!state.flowFields.has(id)) state.flowFields.set(id, makeSpace(PLAN, state.nodes, { closed: new Set(closed), floorExits }));
+  const floor = r.sc["플로어"] ?? null, thrust = r.sc["플로어_무대"] ?? null;
+  const id = `${$("dataset").value}|${closed.join(",")}|${floorExits?.join(",") ?? "*"}|${JSON.stringify(floor)}|${thrust}`;
+  // 평면도 격자(객석·통로)와 플로어 구조물(무대·블록)을 벽과 길로 쓴다. 격자는 실제 데이터의 평면도에만 맞는다
+  const mask = $("dataset").value === "real" ? state.planMask : null;
+  if (!state.flowFields.has(id)) state.flowFields.set(id, makeSpace(PLAN, state.nodes, { closed: new Set(closed), floorExits, mask, layout: floorLayout(PLAN, floor, thrust) }));
   // 입자가 계산 모델의 경로(첫 출입구·계단, 나갈 문, 구역별 출구 배정)를 따르게 한다
   return makeCrowd(state.flowFields.get(id), 6000, r.res.routes, { routesBy: r.res.routesBy, zoneGate: r.res.zoneGate });
 }
@@ -1109,7 +1138,7 @@ $("compare").addEventListener("click", (e) => {
 function miniPlan(r) {
   const closed = new Set(r.sc["닫는_문"] ?? []);
   return `<svg viewBox="${PLAN_VIEW_LARGE}" class="mini-plan" role="group" aria-label="${esc(scTitle(r.name))} 문별 혼잡">` +
-    planMarkup((d) => ({ cls: closed.has(d) ? "shut" : level(r.res.maxWait[`${d}→${OUT}`] ?? 0) }), { size: "large" }) + "</svg>";
+    planMarkup((d) => ({ cls: closed.has(d) ? "shut" : level(r.res.maxWait[`${d}→${OUT}`] ?? 0) }), { size: "large", sc: r.sc }) + "</svg>";
 }
 
 function renderAB() {
