@@ -2,6 +2,8 @@
 
 import csv
 import json
+import contextlib
+import io
 import os
 import re
 import sys
@@ -53,12 +55,16 @@ class WindowTest(unittest.TestCase):
         self.assertIsNone(collect.pick_window(SCHEDULE, collect.parse_kst("2026-11-23T20:00")))
         self.assertIsNone(collect.pick_window(SCHEDULE, collect.parse_kst("2026-11-21T23:00")))
 
-    def test_scheduled_miss_fails(self):
+    def test_scheduled_miss_warns_without_failing(self):
+        # 늦게 돈 예약 실행은 수집 실패가 아님(본 수집은 직접 실행): 실패 메일 대신 경고만 남김
         outside = collect.parse_kst("2026-11-30T02:00")
         with mock.patch.dict(os.environ, {"GITHUB_EVENT_NAME": "schedule", "SEOUL_API_KEY": "fixture"}), \
                 mock.patch.object(sys, "argv", ["collect", "--schedule", str(HERE / "schedule.json")]), \
                 mock.patch.object(collect, "now_kst", return_value=outside):
-            self.assertNotEqual(collect.main(), 0)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(collect.main(), 0)
+            self.assertIn("::warning::", out.getvalue())
 
     def test_windows_fit_in_one_run(self):
         for w in collect.collection_segments(SCHEDULE):

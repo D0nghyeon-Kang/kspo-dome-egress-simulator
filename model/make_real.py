@@ -164,7 +164,9 @@ ROYKIM_LAYOUT = {
 # 예매 1층 1~15구역 4,154 + 예매 2층 24~43구역 4,681). 무대 뒤 S16~S23·S44~S52와, 캡처·안내도에 없는 BOX는 0명.
 # 휠체어석은 캡처에는 없지만 공식 좌석 안내도(official_seat_guide.png)의 예매 1층 5~11구역 뒤에 있어, 도면의 장애인석 82석을
 # 만석으로 넣습니다(판매 수·동반석 포함 여부 미확인). 합계 11,033명.
-# 회색 좌석을 모두 판매·입장으로 본 만석 가정이며 실입장은 미확인입니다(기록: data/raw/cho_yongpil_seats/notion_기록.md).
+# 11/25 예매 화면에서 3회 모두 매진을 확인해(정의석, 11/26 공유) 회색 좌석 전부를 판매로 봅니다. 노쇼 등 실입장 인원은
+# 미확인입니다(기록: data/raw/cho_yongpil_seats/notion_기록.md). 시나리오 입력_근거 문구는 고정 예측의 입력 지문에
+# 들어가므로 공연 전에는 바꾸지 않습니다(바꾸면 validation/predictions/조용필.json과 지문이 달라짐).
 CHO_SEATS = ROOT / "data" / "raw" / "cho_yongpil_seats" / "seat_sections.csv"
 CHO_EXCLUDED = [f"S{n}" for n in range(16, 24)] + [f"S{n}" for n in range(44, 53)] + ["BOX"]
 # 플로어 블록 위치·크기·모양 [가정]: 공식 좌석 안내도(예매 페이지 '좌석 안내' 그림, 2026-11-25 확인,

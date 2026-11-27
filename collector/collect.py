@@ -257,8 +257,12 @@ def main() -> int:
     window = pick_window(schedule, now_kst())
     log(f"이벤트 {os.environ.get('GITHUB_EVENT_NAME', 'local')} · 예약 {os.environ.get('SCHEDULE_CRON') or '—'} · 선택 {window}")
     if window is None:
+        # GitHub 예약 실행은 몇 시간씩 늦게 도는 일이 잦아(11/20~27 모두 7~9시간 지연) 시간대를 놓친 실행이 많습니다.
+        # 이건 수집 실패가 아니므로(본 수집은 직접 실행) 실패 메일이 가지 않게 정상 종료하고, 경고만 남깁니다.
         log("지금은 수집 시간대가 아닙니다. 종료합니다.")
-        return 1 if os.environ.get("GITHUB_EVENT_NAME") == "schedule" else 0
+        if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
+            print(f"::warning::예약 실행이 늦게 시작돼 수집 시간대를 지났습니다(예약 {os.environ.get('SCHEDULE_CRON') or '?'}).", flush=True)
+        return 0
     interval = args.interval or schedule.get("interval_seconds", 120)
     return run(key, schedule.get("area", "올림픽공원"), window["label"], window["end"], interval, window["segment"])
 
