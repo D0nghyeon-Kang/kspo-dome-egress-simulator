@@ -14,9 +14,7 @@
   <meta property="og:title" content="KSPO DOME 공연 퇴장 안전 시뮬레이터">
   <meta property="og:description" content="KSPO DOME 공연의 관객 수와 출입구 운영 조건을 바꿔 혼잡 예상 구간과 퇴장 시간을 비교하는 계획용 시뮬레이터입니다.">
   <link rel="preload" href="img/plan2f.png" as="image">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="vendor/pretendard/pretendardvariable-dynamic-subset.css">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">{"imports": {"three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/"}}</script>
 </head>
@@ -55,7 +53,7 @@
                 <label class="mini">플로어 관객 수<input type="number" id="floor-n" min="0" step="1" placeholder="0"></label>
                 <label class="mini">전체 관객 수<input type="number" id="audience" min="1" step="1" placeholder="비우면 만석"></label>
               </div>
-              <p class="hint">플로어 관객은 2-1문·2-3문으로 절반씩 나간다고 계산합니다(가정). 전체 관객 수를 비우면 판매한 좌석이 모두 찬 것으로 봅니다.</p>
+              <p class="hint">플로어 관객은 블록 위치에서 가까운 둘레 계단실로 올라가 2층 문으로 나간다고 계산합니다(가정). 전체 관객 수를 비우면 판매한 좌석이 모두 찬 것으로 봅니다.</p>
               <button type="button" id="toggle-seatmap" class="ghost">구역 선택 열기 ▾</button>
             </div>
 
@@ -137,9 +135,10 @@
       <!-- ② 병목 결과 -->
       <section id="tab-result" class="tab">
         <div class="page-head">
-          <div><h2 id="result-head">계산 중입니다</h2><p class="sub" id="result-sub">&nbsp;</p><p class="truth-link" id="truth-link" hidden></p></div>
+          <div><p class="eyebrow" id="result-eyebrow">&nbsp;</p><h2 id="result-head">계산 중입니다</h2><p class="sub" id="result-sub">&nbsp;</p><p class="truth-link" id="truth-link" hidden></p></div>
           <div class="cond-strip" id="cond-strip"></div>
         </div>
+        <div class="kpi-row" id="kpis"></div>
         <nav class="subnav" aria-label="결과 안에서 이동"><a href="#hero">막히는 문</a><a href="#band-act">공연 당일 할 일</a><a href="#band-door">문마다 자세히</a><a href="#band-out">공연장 밖까지</a></nav>
         <div class="hero card" id="hero">
           <div class="hero-map">
@@ -198,7 +197,6 @@
             <details><summary>구간별 인원 표</summary><table class="tbl"><thead></thead><tbody></tbody></table></details>
           </figure>
         </div>
-        <div class="kpi-row" id="kpis"></div>
         <header class="band" id="band-act"><h3>공연 당일 할 일</h3><p>줄이 길어지는 곳에 안내 인력을 먼저 두고, 관객에게 보낼 안내 문구를 바로 가져갑니다.</p></header>
         <div class="grid2 gap16 actions">
           <div class="card plain">

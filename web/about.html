@@ -6,9 +6,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <title>프로젝트 소개 · KSPO DOME 공연 퇴장 안전 시뮬레이터</title>
   <meta name="description" content="공연이 끝난 뒤 어느 문이 막히는지 공연 전에 계산하는 KSPO DOME 안전관리자용 도구를 9장으로 소개합니다.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+  <link rel="stylesheet" href="vendor/pretendard/pretendardvariable-dynamic-subset.css">
   <style>
     /* 웹 시뮬레이터와 같은 토큰. 한 장 = 한 화면, 옆으로 넘김 */
     :root {
@@ -17,7 +15,7 @@
     }
     * { box-sizing: border-box; min-width: 0; }
     html, body { margin: 0; height: 100%; }
-    body { font: 17px/1.6 "Noto Sans KR", system-ui, sans-serif; color: var(--ink); background: #fff; overflow: hidden; word-break: keep-all; }
+    body { font: 17px/1.6 "Pretendard Variable", "Noto Sans KR", system-ui, sans-serif; color: var(--ink); background: #fff; overflow: hidden; word-break: keep-all; }
     .deck { display: flex; height: 100dvh; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
     .deck::-webkit-scrollbar { display: none; }
     .slide { flex: 0 0 100%; height: 100dvh; scroll-snap-align: start; overflow-y: auto; padding: clamp(28px, 5vw, 72px) clamp(20px, 6vw, 96px) 96px; display: flex; flex-direction: column; justify-content: center; }

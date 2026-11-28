@@ -350,7 +350,8 @@ function updateSummary() {
   $("s-people").textContent = `${num(aud === "" ? soldPeople() : Number(aud))} 명`;
   const floorOn = floorBlocks().filter((b) => !state.unsold.has(b.id)).length;
   $("s-zones").textContent = `${ringSections().filter((s) => !state.unsold.has(s.id)).length}구역${floorOn ? ` + 플로어 ${floorOn}블록` : ""}`;
-  $("s-doors").textContent = state.closed.size ? [...state.closed].join(", ") : "없음";
+  const shown = shownClosed({ 닫는_문: [...state.closed] });
+  $("s-doors").textContent = shown.length ? shown.join(", ") : "없음";
   $("floor-pill").textContent = floorText({ "플로어": state.floor, "제외_구역": [...state.unsold] }) || "플로어 블록 없음";
   $("floor-n").placeholder = blockSeats() ? num(blockSeats()) : "0"; // 비워 두면 블록 좌석 수 그대로
   $("s-delay").textContent = delayText(Number($("delay2").value), Number($("delay3").value));
@@ -483,6 +484,15 @@ $("form").addEventListener("submit", (e) => {
 });
 
 // ---------------------------------------------------------------- ② 결과
+// 결과 첫머리 숫자 카드: [제목, 값, 단위, 설명, 꼬리표 색]
+function heroCards(r, where) {
+  const qTop = Object.entries(r.res.maxQueue ?? {}).sort((a, b) => b[1] - a[1])[0];
+  return [
+    ["가장 오래 기다리는 시간", fmtWait(r.maxW), "", where ? `${level(r.maxW) === "bad" ? "혼잡" : level(r.maxW) === "mid" ? "주의" : "원활"} · ${where}` : "줄 거의 없음", level(r.maxW)],
+    ["가장 긴 줄", num(r.maxQ), "명", qTop && qTop[1] >= 1 ? gatePlace(qTop[0]) : "줄 거의 없음", "info"],
+    ["모두 나가는 데 걸리는 시간", (r.res.finishS / 60).toFixed(1), "분", `90%는 ${(r.res.t90S / 60).toFixed(1)}분`, "plain"],
+  ];
+}
 function kpiCards(r) {
   return [
     ["전원 퇴장 시간", (r.res.finishS / 60).toFixed(1), "분", "전체 관객 퇴장 완료"],
@@ -530,11 +540,12 @@ function renderResult(elapsedStep) {
   const [p0, p1] = sc.premove_min ?? state.params.premove_min;
   const fin = `${num(r.res.total)}명이 ${(r.res.finishS / 60).toFixed(1)}분 만에 모두 나갑니다`;
   const queued = top && r.maxW >= 1;
-  $("result-head").textContent = queued
-    ? `가장 막히는 곳은 ${where.trim()}, 최대 ${fmtWait(r.maxW)} 기다립니다`
-    : "어느 문에서도 줄이 거의 생기지 않습니다";
-  $("result-sub").textContent = `관객이 종료 후 ${p0}~${p1}분 사이에 자리에서 일어난다고 볼 때, ${fin}.`;
-  $("kpis").innerHTML = kpiCards(r).map(([t, v, u, s]) => `<div class="kpi"><span>${t}</span><p><b>${v}</b> ${u}</p><small>${s}</small></div>`).join("");
+  $("result-eyebrow").textContent = `${scTitle(r.name)} · 관객 ${num(r.res.total)}명`;
+  $("result-head").innerHTML = queued
+    ? `<em>${esc(where.trim())}</em>에서 가장 오래 기다려요`
+    : "어느 문에서도 줄이 거의 생기지 않아요";
+  $("result-sub").textContent = `관객이 종료 후 ${p0}~${p1}분 사이에 자리에서 일어난다고 보면, ${fin.replace(/나갑니다$/, "나가요")}.`;
+  $("kpis").innerHTML = heroCards(r, queued ? where.trim() : "").map(([t, v, u, s, lv]) => `<div class="kpi"><span>${t}</span><p><b>${v}</b>${u ? ` ${u}` : ""}</p><small class="tag ${lv}">${esc(s)}</small></div>`).join("");
 
   $("bottlenecks").tBodies[0].innerHTML = r.summary["병목_상위5"]
     .map((b, i) => `<tr><td>${i + 1}</td><td><i class="dot ${level(b["최대_대기_초"])}"></i>${esc(prettyLink(b["선"]))}</td><td>${fmtWait(b["최대_대기_초"])}</td><td>${num(b["최대_대기_인원"])}명</td></tr>`)
@@ -1094,7 +1105,7 @@ function renderCompare() {
       const change = r.name === "S0" ? "기준값" : `${d >= 0 ? "+" : "−"}${Math.abs(d / 60).toFixed(1)}분`;
       const pick = ["A", "B"].map((k) => `<button type="button" class="ab ${state.ab[k] === r.name ? "on" : ""}" data-ab="${k}" data-sc="${r.name}" aria-pressed="${state.ab[k] === r.name}">${k}</button>`).join("");
       const tag = r.name === "S0" ? ' <span class="tag">기준</span>' : "";
-      return `<tr class="${state.ab.A === r.name || state.ab.B === r.name ? "picked" : ""}"><td class="ab-cell">${pick}</td><td><b>${scTitle(r.name)}</b>${tag}<br><small>${esc(r.sc["설명"] ?? "")}</small></td><td>${esc(condText(r.sc))}</td><td>${fmtMin(r.res.finishS)}</td><td>${fmtMin(r.res.t90S)}</td><td><i class="dot ${level(r.maxW)}"></i>${fmtWait(r.maxW)}</td><td>${num(r.maxQ)}명</td><td class="${d > 0 && r.name !== "S0" ? "worse" : ""}">${change}</td></tr>`;
+      return `<tr class="${state.ab.A === r.name || state.ab.B === r.name ? "picked" : ""}"><td class="ab-cell">${pick}</td><td><b>${scTitle(r.name)}</b>${tag}<br><small class="clamp2" title="${esc(r.sc["설명"] ?? "")}">${esc(r.sc["설명"] ?? "")}</small></td><td>${esc(condText(r.sc))}</td><td>${fmtMin(r.res.finishS)}</td><td>${fmtMin(r.res.t90S)}</td><td><i class="dot ${level(r.maxW)}"></i>${fmtWait(r.maxW)}</td><td>${num(r.maxQ)}명</td><td class="${d > 0 && r.name !== "S0" ? "worse" : ""}">${change}</td></tr>`;
     })
     .join("");
   renderAB();

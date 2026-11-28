@@ -7,19 +7,20 @@ async def main():
         pg = await b.new_page(viewport={"width":1440,"height":900}, device_scale_factor=2)
         await pg.goto("http://localhost:8765/index.html")
         await pg.wait_for_function("document.getElementById('v3-status').hidden===true", timeout=180000)
-        await pg.add_style_tag(content=".subnav{display:none!important}")  # 캡처 위치를 예전과 같게
+        await pg.add_style_tag(content=".subnav{display:none!important}.kpi-row{visibility:hidden}")  # 재생 카드만 깔끔하게 잘리도록(숫자 카드는 공간만 남김)
         await pg.wait_for_timeout(6000)
         # 3D는 줄이 가장 긴 무렵(종료 후 약 9분 30초)으로 옮겨 기둥이 보이게 함
         await pg.evaluate("(()=>{const sl=document.getElementById('pb-slider');sl.value=String(Math.round(sl.max*570/880));sl.dispatchEvent(new Event('input',{bubbles:true}));})()")
         await pg.wait_for_timeout(3000)
         await pg.set_viewport_size({"width":1440,"height":1040}); await pg.wait_for_timeout(2500)
-        await pg.evaluate("scrollTo(0,0)"); top = await pg.evaluate("Math.round(document.getElementById('cond-strip').getBoundingClientRect().top - 6)"); print("3d top", top)  # 조건 줄부터(위 문장 길이가 바뀌어도 같은 구도)
+        await pg.evaluate("scrollTo(0,0)"); await pg.evaluate("scrollTo(0, document.querySelector('.hero').getBoundingClientRect().top - 16)"); await pg.wait_for_timeout(1500); top = await pg.evaluate("Math.round(document.querySelector('.hero').getBoundingClientRect().top - 16)"); print("3d top", top)  # 재생 카드부터(위 문장·숫자 카드 길이가 바뀌어도 같은 구도)
         await pg.screenshot(path=O+"hero3d.png", clip={"x":32,"y":top,"width":1376,"height":750}, timeout=120000)
         await pg.set_viewport_size({"width":1440,"height":900}); await pg.wait_for_timeout(1000)
         # 평면도 재생 중간
         await pg.evaluate("document.querySelector(\".view-toggle [data-view='plan']\").click()"); await pg.wait_for_timeout(500)
         await pg.evaluate("(()=>{const sl=document.getElementById('pb-slider');sl.value=String(Math.round(sl.max*570/880));sl.dispatchEvent(new Event('input',{bubbles:true}));})()"); await pg.wait_for_timeout(2500)
-        top = await pg.evaluate("Math.round(document.getElementById('cond-strip').getBoundingClientRect().top + scrollY - 6)")
+        await pg.evaluate("scrollTo(0, scrollY + document.querySelector('.hero').getBoundingClientRect().top - 16)"); await pg.wait_for_timeout(1500)
+        top = await pg.evaluate("Math.round(document.querySelector('.hero').getBoundingClientRect().top - 16)")
         await pg.screenshot(path=O+"hero2d.png", clip={"x":32,"y":top,"width":1376,"height":630})
         el = await pg.query_selector(".actions"); await el.scroll_into_view_if_needed(); await el.screenshot(path=O+"actions.png")
         await pg.evaluate("document.querySelector(\".steps [data-tab='compare']\").click()"); await pg.wait_for_timeout(1500)
