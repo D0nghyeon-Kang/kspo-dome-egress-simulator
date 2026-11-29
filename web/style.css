@@ -693,3 +693,5 @@ tr.picked td { background: #f4f8ff; }
 #compare td:nth-child(2) { min-width: 20em; }
 #compare td:nth-child(3) { min-width: 12em; max-width: 22em; }
 #compare small.clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); }
+.t-obs.cut { stroke-dasharray: 3 3; opacity: .55; }
+.t-dot.cut { fill: #fff; stroke: var(--navy); stroke-width: 1.2; }

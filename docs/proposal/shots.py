@@ -7,6 +7,10 @@ async def main():
         pg = await b.new_page(viewport={"width":1440,"height":900}, device_scale_factor=2)
         await pg.goto("http://localhost:8765/index.html")
         await pg.wait_for_function("document.getElementById('v3-status').hidden===true", timeout=180000)
+        # 결과 첫머리(결론 문장 + 숫자 카드): README 맨 위 사진
+        await pg.wait_for_timeout(3000)
+        box = await pg.evaluate("(()=>{const a=document.querySelector('#tab-result .page-head').getBoundingClientRect(),b=document.getElementById('kpis').getBoundingClientRect();return [Math.round(a.top+scrollY-20),Math.round(b.bottom+scrollY+8)]})()")
+        await pg.screenshot(path=O+"headline.png", clip={"x":32,"y":box[0],"width":1376,"height":box[1]-box[0]})
         await pg.add_style_tag(content=".subnav{display:none!important}.kpi-row{visibility:hidden}")  # 재생 카드만 깔끔하게 잘리도록(숫자 카드는 공간만 남김)
         await pg.wait_for_timeout(6000)
         # 3D는 줄이 가장 긴 무렵(종료 후 약 9분 30초)으로 옮겨 기둥이 보이게 함
@@ -27,6 +31,9 @@ async def main():
         el = await pg.query_selector("#compare"); await el.screenshot(path=O+"compare_table.png")
         el = await pg.query_selector(".grid-ab"); await el.screenshot(path=O+"ab.png")
         el = await pg.query_selector("#truth"); await el.screenshot(path=O+"truth.png")
+        # README용: 조용필 3회 실측(공연 전 고정한 예측과 비교)
+        await pg.evaluate("[...document.querySelectorAll('#truth-tabs button')].find(b=>b.dataset.g==='조용필')?.click()"); await pg.wait_for_timeout(800)
+        el = await pg.query_selector("#truth"); await el.screenshot(path=O+"truth_cyp.png")
         await pg.evaluate("document.querySelector(\".steps [data-tab='report']\").click()"); await pg.wait_for_timeout(1500)
         el = await pg.query_selector("#report"); await el.screenshot(path=O+"report.png")
         await pg.evaluate("document.querySelector(\".steps [data-tab='input']\").click()"); await pg.wait_for_timeout(1000)

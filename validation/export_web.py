@@ -59,6 +59,8 @@ def main() -> None:
                 entry["종료_시각"] = summary["종료_시각"]
                 entry["실측"] = {k: summary["실측"][k] for k in ("빠진_인원", "50%_빠진_분", "90%_빠진_분")}
                 entry["실측_곡선"] = [[float(r["종료_후_분"]), float(r["실측_빠진_비율"])] for r in rows]
+                if summary.get("비교_끝"):  # 같은 공원 다른 공연이 늦게 끝나 그 전까지만 비교(100% 기준이 다름)
+                    entry["비교_끝"] = summary["비교_끝"]
                 entry[key] = {
                     "50%_빠진_분": summary["계산"]["50%_빠진_분"],
                     "90%_빠진_분": summary["계산"]["90%_빠진_분"],

@@ -1281,6 +1281,8 @@ async function renderTruth() {
   tabs.hidden = names.length < 2;
   tabs.innerHTML = names.map((n) => `<button type="button" data-g="${esc(n)}">${esc(n)} (${groups[n].map((s) => s.날짜).join("·")})</button>`).join("");
   const pre = (r) => `${r[0]}~${r[1]}분`;
+  // 다른 공연 종료로 비교를 끊은 시각이 그래프(종료 후 90분) 안에 들어오는 회차만 따로 표시
+  const isCut = (s) => !!s.비교_끝 && (new Date(s.비교_끝.slice(0, 16).replace(" ", "T")) - new Date(s.종료_시각.replace(" ", "T"))) / 60000 < 90;
   const draw = (name) => {
     tabs.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.g === name));
     const list = groups[name], a = list[0];
@@ -1295,24 +1297,28 @@ async function renderTruth() {
     svg += `<polyline points="${path(a.기본.곡선)}" class="t-base"/>`;
     svg += `<polyline points="${path(a.보정.곡선)}" class="t-fit"/>`;
     for (const s of list) {
-      svg += `<polyline points="${path(s.실측_곡선)}" class="t-obs"/>`;
-      svg += s.실측_곡선.filter(([m]) => m <= maxT).map(([m, f]) => `<circle cx="${x(m).toFixed(1)}" cy="${y(f).toFixed(1)}" r="2.6" class="t-dot"/>`).join("");
+      const cut = isCut(s) ? " cut" : ""; // 다른 공연이 늦게 끝나 그 전까지만 모은 회차는 점선(100% 기준이 달라 참고)
+      svg += `<polyline points="${path(s.실측_곡선)}" class="t-obs${cut}"/>`;
+      svg += s.실측_곡선.filter(([m]) => m <= maxT).map(([m, f]) => `<circle cx="${x(m).toFixed(1)}" cy="${y(f).toFixed(1)}" r="2.6" class="t-dot${cut}"/>`).join("");
     }
     // 범례 대신 선 옆에 바로 이름을 붙입니다
     svg += `<text x="${x(19.5)}" y="${y(0.93)}" class="t-lab-base">계산 · 모두 ${pre(v.기본_출발_분)} 안에 일어남</text>`;
     svg += `<text x="${x(33)}" y="${y(0.4)}" class="t-lab-fit">계산 · ${pre(v.보정_출발_분)}에 나눠 일어남</text>`;
-    svg += `<text x="${x(46)}" y="${y(0.8)}" class="t-lab-obs">● 실측 ${list.map((s) => s.날짜).join("·")}</text>`;
+    svg += `<text x="${x(46)}" y="${y(0.62)}" class="t-lab-obs">● 실측 ${list.map((s) => s.날짜).join("·")}</text>`;
     $("truth-chart").innerHTML = svg;
-    const obs50 = list.map((s) => s.실측["50%_빠진_분"]).join("·");
-    const obs90 = list.map((s) => s.실측["90%_빠진_분"]).join("·");
-    const gap = list.map((s) => Math.abs(s.보정["90%_빠진_분"] - s.실측["90%_빠진_분"]).toFixed(1)).join("·");
+    const mark = (s, t) => (isCut(s) ? `(${t})` : t);
+    const obs50 = list.map((s) => mark(s, s.실측["50%_빠진_분"])).join("·");
+    const obs90 = list.map((s) => mark(s, s.실측["90%_빠진_분"])).join("·");
+    const gap = list.map((s) => mark(s, Math.abs(s.보정["90%_빠진_분"] - s.실측["90%_빠진_분"]).toFixed(1))).join("·");
+    const cuts = list.filter(isCut);
     const reused = name !== first; // 보정값은 첫 공연(로이킴)에서 정했고, 다른 공연에는 그대로 씁니다
     $("truth-sub").textContent = `${name} 공연(${list.map((s) => s.날짜).join("·")})이 끝난 뒤 올림픽공원 인구가 줄어든 모습을 5분마다 직접 모아, 계산과 겹쳐 봤습니다.`;
     $("truth-notes").innerHTML = `
       <div><dt>공원 전체 인구 순감소</dt><dd>각 회차의 기준 감소량 중 50%에 도달한 시점은 종료 후 ${obs50}분, 90%는 ${obs90}분입니다.</dd></div>
       <div><dt>좌석에서 ${pre(v.기본_출발_분)} 사이에 출발</dt><dd>도보 시간을 포함한 모델의 90% 도달 시각은 ${a.기본["90%_빠진_분"]}분입니다.</dd></div>
       <div><dt>${reused ? `${esc(first)}에서 정한 출발 범위 적용` : `좌석에서 ${pre(v.보정_출발_분)} 사이에 균등 출발`}</dt><dd>공연장 문 통과 후 도보 시간을 더한 모델의 90% 도달 시각은 ${a.보정["90%_빠진_분"]}분입니다. 각 회차의 공원 인구와 ${gap}분 차이가 납니다.</dd></div>
-      <div><dt>다음 공연 검증</dt><dd>공연 전에 두 출발 조건의 예측을 저장하고, 공연 뒤 5분별 문 통과 인원과 공원 인구 변화를 각각 비교합니다.</dd></div>`;
+      ${cuts.length ? `<div><dt>괄호 안 값은 참고</dt><dd>${cuts.map((s) => s.날짜).join("·")}은 올림픽홀 공연이 ${cuts.map((s) => s.비교_끝.slice(11, 16)).join("·")}에 늦게 끝나, 그 전까지 빠진 인원만 100%로 놓고 비교했습니다(점선).</dd></div>` : ""}
+      <div><dt>${reused ? "예측은 공연 전에 고정" : "다음 공연 검증"}</dt><dd>${reused ? `계산 곡선은 공연 전(11/25)에 고정해 두고, 공연이 끝난 뒤 실측과 맞대 봤습니다.` : "공연 전에 두 출발 조건의 예측을 저장하고, 공연 뒤 5분별 문 통과 인원과 공원 인구 변화를 각각 비교합니다."}</dd></div>`;
   };
   tabs.onclick = (e) => { const b = e.target.closest("[data-g]"); if (b) draw(b.dataset.g); };
   const all90 = names.map((n) => `${n} ${groups[n].map((s) => s.실측["90%_빠진_분"]).join("·")}분`).join(", ");

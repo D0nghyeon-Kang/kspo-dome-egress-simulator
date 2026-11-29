@@ -1,6 +1,6 @@
 """README 화면 사진을 같은 틀(밝은 배경 + 브라우저 창, 보고서는 A4 종이)로 감쌉니다.
 먼저 python3 docs/proposal/shots.py 로 /tmp/doc/img/*.png를 찍은 뒤 실행:
-python3 docs/readme/make_frames.py   → docs/readme/{result,actions,compare,truth,report}.jpg
+python3 docs/readme/make_frames.py   → docs/readme/{headline,result,actions,compare,truth,report}.jpg
 색·그림자·모서리는 휴대폰 목업(phone_mock.html, Figma 'Phone frame')과 맞춤.
 """
 import asyncio
@@ -29,10 +29,11 @@ body{display:inline-block;padding:56px 64px 72px;background:linear-gradient(#f4f
 """
 
 JOBS = [  # (출력, 원본, 틀, 화면 폭(px), 종이 높이)
+    ("headline", "headline.png", "win", 1240, None),
     ("result", "hero3d.png", "win", 1240, None),
     ("actions", "actions.png", "win-pad", 1240, None),
     ("compare", "ab.png", "win-pad", 1240, None),
-    ("truth", "truth.png", "win-pad", 1240, None),
+    ("truth", "truth_cyp.png", "win-pad", 1240, None),
     ("report", "report.png", "paper", 760, 760),
 ]
 
