@@ -4,6 +4,8 @@
 
 공연이 끝난 뒤 관객이 어느 출구로 언제 빠져나가는지 계산해, 병목이 생기는 문과 분산 퇴장안을 미리 보여 주는 **기관 안전관리자용 계획 도구**입니다. 계산 결과는 공연일에 직접 수집한 실측 데이터로 보정·검증합니다.
 
+**바로 써 보기: https://d0nghyeon-kang.github.io/kspo-dome-egress-simulator/** (PC·휴대폰 브라우저, 설치·가입 없음) · 소개 슬라이드 [about.html](https://d0nghyeon-kang.github.io/kspo-dome-egress-simulator/about.html) · 관객 화면 [my.html](https://d0nghyeon-kang.github.io/kspo-dome-egress-simulator/my.html)
+
 ## 화면 미리보기
 
 ### 병목 결과: 어느 문이, 언제, 얼마나 막히는지
