@@ -15,5 +15,13 @@ for ds in ("sample", "real"):
     out[ds] = {}
     for name, sc in params["scenarios"].items():
         out[ds][name] = egress.summarize(egress.simulate(net, params, sc), params, name, sc)
+sys.path.insert(0, str(ROOT))
+from validation import venue_plan  # noqa: E402
+
+sample_show = json.loads((ROOT / "web/data/공연입력_예시.json").read_text())
+real = ROOT / "web/data/real"
+real_net, real_params = egress.load_network(real), egress.load_params(real / "params.json")
+_, scenario, delays = venue_plan.layout(sample_show, real_net, real_params)
+out["paired_show"] = venue_plan.compare(egress.simulate, real_net, real_params, scenario, delays)["조건별"]
 (ROOT / "web" / "py_reference.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
 print("web/py_reference.json 저장")

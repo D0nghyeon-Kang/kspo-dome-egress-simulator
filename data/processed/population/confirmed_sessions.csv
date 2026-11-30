@@ -1,0 +1,4 @@
+﻿회차,가수,투어ID,공식시작_KST,확인종료_KST,종료오차_분,사용가능_KST,관측CSV,출처,원본_SHA256
+1121_로이킴,로이킴,PF301234,2026-11-21 18:00,2026-11-21 21:02,3,2026-11-23 00:00,1121_로이킴_검증구간.csv,https://github.com/uiseokys/kspo-roykim-egress-collector/actions/runs/45005069180,fdb7abe16f79f0d834f2af179c0b0b69dd639cca758096267187f339162df86a
+1122_로이킴,로이킴,PF301234,2026-11-22 17:00,2026-11-22 20:00,10,2026-11-24 00:00,1122_로이킴_검증구간.csv,https://github.com/uiseokys/kspo-roykim-egress-collector/actions/runs/45005069180,fdb7abe16f79f0d834f2af179c0b0b69dd639cca758096267187f339162df86a
+1127_조용필,조용필,PF301499,2026-11-27 19:00,2026-11-27 21:25,5,2026-11-28 16:44,1127_조용필_검증구간.csv,https://github.com/D0nghyeon-Kang/kspo-dome-egress-simulator/blob/840b1285111f08322cff5b7f5594241b202dfca2/data/raw/population/1127_조용필.csv,bfb05599051f226063fda8e20ae243ffa271afdc6ca0d78b1cecdb61dd46e604

@@ -15,6 +15,43 @@ DOOR_RATE = 1.3 * (2.35 - 0.3)  # 문 1개 초당 통과 인원 ≈ 2.665
 
 
 class HandCalcTest(unittest.TestCase):
+    def test_floor_announcement_waits_only_for_early_ready_spectators(self):
+        net = Network({"Z": 120}, [Link("Z", "OUT", 1, 100, "문")])
+        sc = {"premove_min": [1, 2], "구역_출발_지연_분": {"Z": 1.5}}
+        def exits(mode, follow=1):
+            return egress.simulate(net, P, {**sc, "시차_방식": mode, "시차_안내_준수율": follow}).door_out_by_step["Z"]
+        # 10 people become ready every 5s starting at 60s. One step for the door.
+        self.assertEqual(exits("안내방송"), {19: 70, **dict.fromkeys(range(20, 25), 10)})
+        self.assertEqual(exits("개별지연"), dict.fromkeys(range(31, 43), 10))
+        self.assertEqual(exits("안내방송", 0), dict.fromkeys(range(13, 25), 10))
+        mixed = exits("안내방송", 0.5)
+        self.assertEqual(mixed[13], 5)
+        self.assertEqual(mixed[19], 40)
+        self.assertEqual(sum(mixed.values()), 120)
+        early = {**sc, "시차_방식": "안내방송", "구역_출발_지연_분": {"Z": 0.5}}
+        self.assertEqual(egress.simulate(net, P, early).door_out_by_step["Z"], exits("안내방송", 0))
+
+    def test_queue_keeps_arrival_order_across_stops_and_mixes_simultaneous_routes(self):
+        q = egress.PassageQueue()
+        q.enter(0, "A", 6)
+        q.enter(0, "B", 4)
+        first, step = q.serve(5)
+        self.assertEqual((dict(first), step), ({"A": 3, "B": 2}, 0))
+        q.enter(1, "C", 2)
+        self.assertEqual(q.serve(0)[1], None)
+        second, step = q.serve(6)
+        self.assertEqual((dict(second), step), ({"A": 3, "B": 2, "C": 1}, 0))
+        self.assertEqual(q.serve(1), ({"C": 1}, 1))
+        self.assertEqual(q.size, 0)
+
+    def test_single_link_wait_excludes_travel_queue_duration_counts_overlaps_once(self):
+        params = {**P, "dt_s": 5, "boundary_m": 0, "specific_flow": {"문": 1}}
+        net = Network({"A": 12, "B": 12}, [Link("A", "OUT", 1, 1, "문"), Link("B", "OUT", 1, 1, "문")])
+        res = egress.simulate(net, params, SAME_TIME)
+        self.assertEqual(res.max_wait_s, {"A→OUT": 10, "B→OUT": 10})
+        self.assertEqual(res.max_queue, {"A→OUT": 7, "B→OUT": 7})
+        self.assertEqual(res.queue_duration_s, 10)
+
     def test_T1_one_door_100_people(self):
         """문 1개(2.35m)에 100명 → 통과에 약 100 ÷ 2.665 ≈ 37.5초."""
         net = Network({"Z": 100}, [Link("Z", "OUT", 1, 2.35, "문")])
@@ -133,6 +170,12 @@ class BehaviourTest(unittest.TestCase):
         res = egress.simulate(net, params, {**sc, "동시_출발": True})
         self.assertAlmostEqual(res.door_counts["W"], 10 + 45)  # 서쪽 칸 30 + 가운데 칸 30의 절반 + 2층 10
         self.assertAlmostEqual(res.door_counts["E"], 45)
+        # 출구별 통로 길이(floor_passages)가 있으면 기본값(floor_tunnel_m) 대신 그 길이를 더함
+        longer = egress.show_layout(net, sc, {**params, "floor_passages": {"W": {"길이_m": 9.0}}})
+        west9 = next(l for l in longer.links if l.a == "Z1-F1-FX00" and l.b == "W")
+        self.assertAlmostEqual(west9.length_m - west.length_m, 9.0 - 2.0)
+        east9 = next(l for l in longer.links if l.a == "Z1-F1-FX00" and l.b == "E")
+        self.assertAlmostEqual(east9.length_m, next(l for l in laid.links if l.a == "Z1-F1-FX00" and l.b == "E").length_m)
         only_east = egress.simulate(net, params, {**sc, "플로어_출구": ["E"], "동시_출발": True})
         self.assertAlmostEqual(only_east.door_counts["E"], 90)
 
@@ -167,6 +210,45 @@ class BehaviourTest(unittest.TestCase):
         net = Network({"A": 10}, [Link("A", "E-1", 1, 2.35, "평지"), Link("E-1", "OUT", 1, 2.35, "문")])
         with self.assertRaises(ValueError):
             egress.simulate(net, P, {"닫는_문": ["E-1"]})
+
+    def test_jam_model(self):
+        """정체 모델: 좌석 통로 한도, 대기 공간(꽉 차면 앞이 막힘), 목적지에 따른 문 고르기. 없으면 기존 계산과 같음."""
+        # Z2-S01-A(300명) → H(홀) → E-1 → OUT. 선은 넓고 문만 2.35m
+        links = [Link("Z2-S01-A", "H", 10, 20, "평지"), Link("H", "E-1", 5, 4, "평지"), Link("E-1", "OUT", 1, 2.35, "문")]
+        net = Network({"Z2-S01-A": 300}, links)
+        plain = egress.simulate(net, P, SAME_TIME)
+        self.assertAlmostEqual(egress.simulate(net, P, {**SAME_TIME, "정체_모델": {}}).finish_s, plain.finish_s)
+        # 좌석 통로: 구역에서 1명/초만 나올 수 있으면 300명이 나오는 데만 300초. 좌석에서부터 줄이 생김
+        slow = egress.simulate(net, P, {**SAME_TIME, "정체_모델": {"좌석_통로_명_초": {"2": 1.0}}})
+        self.assertGreaterEqual(slow.finish_s, 300)
+        self.assertGreater(slow.finish_s, plain.finish_s)
+        self.assertGreater(slow.max_queue["Z2-S01-A→H"], 250)
+        self.assertEqual(slow.max_queue.get("E-1→OUT", 0), 0)  # 통로가 문보다 느려 문 앞에는 줄이 없음
+        # 대기 공간: 문 앞(E-1)에는 5m × 4m × 2명/㎡ = 40명, 홀(H)에는 10 × 20 × 2 = 400명까지만 설 수 있음
+        tight = egress.simulate(net, P, {**SAME_TIME, "정체_모델": {"대기_밀도_명_m2": 2.0}})
+        self.assertLessEqual(tight.max_queue["E-1→OUT"], 40 + 1e-6)
+        self.assertGreater(plain.max_queue["E-1→OUT"], 100)  # 기존 계산에서는 문 앞에 제한 없이 섬
+        self.assertGreater(tight.max_queue["H→E-1"], 100)  # 문 앞이 차서 홀에 줄이 섬
+        self.assertAlmostEqual(sum(tight.door_counts.values()), 300, delta=1e-6)
+        packed = egress.simulate(net, P, {**SAME_TIME, "정체_모델": {"대기_밀도_명_m2": 0.5}})  # 홀 100명, 문 앞 10명
+        self.assertGreater(packed.max_queue["Z2-S01-A→H"], 150)  # 홀도 차서 좌석에서 기다림
+        self.assertAlmostEqual(sum(packed.door_counts.values()), 300, delta=1e-6)
+        # 문 고르기: 좌석에서 두 문까지 건물 안 거리는 같고, 역은 E-2 쪽이 100m 더 가까움
+        fork = Network({"Z2-S01-A": 300}, [Link("Z2-S01-A", "E-1", 20, 4, "평지"), Link("Z2-S01-A", "E-2", 20, 4, "평지"),
+                                           Link("E-1", "OUT", 1, 2.35, "문"), Link("E-2", "OUT", 1, 2.35, "문")])
+        even = egress.simulate(fork, P, SAME_TIME)
+        self.assertAlmostEqual(even.door_counts["E-1"], 150, delta=1e-6)
+        dests = [{"이름": "역", "비율": 60, "문밖_m": {"E-1": 300, "E-2": 200}}, {"이름": "기타", "비율": 40, "문밖_m": {"E-1": 100, "E-2": 100}}]
+        skew = egress.simulate(fork, P, {**SAME_TIME, "정체_모델": {"목적지": dests, "문밖_가중": 1.0}})
+        self.assertAlmostEqual(skew.door_counts["E-2"], 300 * (.6 + .4 / 2), delta=1e-6)  # 역으로 가는 60%는 모두 E-2, 나머지는 반반
+        by_dest = skew.door_out_by_destination
+        self.assertEqual(set(by_dest["역"]), {"E-2"})
+        self.assertAlmostEqual(sum(by_dest["역"]["E-2"].values()), 180)
+        for door, steps in skew.door_out_by_step.items():
+            for step, people in steps.items():
+                self.assertAlmostEqual(sum(d.get(door, {}).get(step, 0) for d in by_dest.values()), people)
+        ignore = egress.simulate(fork, P, {**SAME_TIME, "정체_모델": {"목적지": dests, "문밖_가중": 0.0}})
+        self.assertAlmostEqual(ignore.door_counts["E-2"], 150, delta=1e-6)
 
     def test_zone_gate_assignment(self):
         """구역_게이트: 배정된 구역은 가까운 게이트가 아니어도 배정 게이트로만 나감. 따름 비율 0이면 배정 없음과 같음."""

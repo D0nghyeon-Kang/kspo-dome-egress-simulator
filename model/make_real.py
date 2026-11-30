@@ -103,8 +103,9 @@ def split(total: int, n: int) -> list[int]:
 #          플로어에서 1층 문까지의 통로(길이 45~50m, 폭 4m)와 계단실(폭 4.8m = 2.4m 계단 2곳)도 도면에서 폭을 읽지 못한 가정값입니다.
 GATES_1F = {"G-1-1": (180, (10, 11, 12)), "G-1-2": (237, (13, 14)), "G-1-3": (123, (15, 16))}  # 게이트 홀: (방위각, 외부 문 번호)
 GATE_1F_R_M = 66.0  # 1층 문도 바깥벽에 있음(2층 방풍실과 같은 거리)
-# 플로어는 넓게 트인 공간이라 한 점에 모으지 않습니다. 플로어 둘레에는 1층↔2층 계단실 6곳(S21-01~06)이 붙어 있고,
-# 블록마다 자기 위치에서 각 계단실 입구까지의 거리를 재서(model/egress.py show_layout) 가장 가까운 길로 나갑니다.
+# 플로어는 넓게 트인 공간이라 한 점에 모으지 않습니다. 객석 뒤쪽에 1층↔2층 계단실 6곳(S21-01~06)이 있고, 플로어에서는
+# 객석 덩어리 사이 모서리 통로로 나가 그 계단실에 닿습니다(아래 floor_passage). 블록마다 자기 위치에서 각 통로 입구까지의 거리에
+# 통로 길이를 더해(model/egress.py show_layout) 가장 가까운 길로 나갑니다.
 # 계단실에서는 1층 복도로 1층 문에 가거나, 계단으로 2층에 올라가 2층 문으로 나갑니다. 2·3층 관객도 같은 계단실로 1층에 내려올 수 있습니다.
 # 계단실 → 갈 수 있는 곳: (도착점, 종류, 길이 m, 폭 m). 도착점이 복도(C-2-xx)나 2층 게이트 홀이면 계단으로 2층에 올라가는 길.
 FLOOR_EXIT_ROUTES = {
@@ -116,7 +117,27 @@ FLOOR_EXIT_ROUTES = {
     "S21-06": [("G-2-1", "계단", 20.0, 4.8), ("G-1-2", "평지", 52.0, 3.0)],
 }
 FLOOR_EDGE_M = 24.0  # 플로어 가장자리까지의 거리(평면도·3D 모델에서 잰 값)
-FLOOR_TUNNEL_M = 28.0  # 플로어 가장자리에서 객석 아래를 지나 계단실까지
+FLOOR_TUNNEL_M = 28.0  # 플로어 가장자리에서 계단실까지의 기본 길이(floor_passages가 없는 자료에서만 씀)
+# 플로어에서 나가는 길은 2층 객석 네 덩어리(북·동·남·서) 사이 모서리 네 곳의 통로입니다(객석을 뚫고 지나가는 길은 없음).
+# 방위각은 평면도 그림에서 객석이 끊기는 곳을 잰 값(web/flow.js LOWER_GROUPS의 빈틈과 같음): 북동·남동·남서·북서.
+FLOOR_PASSAGE_DEG = [52.75, 120.0, 240.75, 306.5]
+PASSAGE_TOP_M = 43.2  # 모서리 통로의 끝 = 객석 뒤 가로 통로 안쪽(도면 361px)
+BACK_WALK_M = 46.4  # 통로 끝에서 계단실 방위까지 객석 뒤로 돌아갈 때의 반지름(도면 388px)
+
+
+def floor_passage(deg: float, r_m: float) -> dict:
+    """계단실(방위 deg, 중심에서 r_m) 하나에 대해, 플로어 가장자리에서 그 계단실까지 가는 길.
+
+    가장 가까운 모서리 통로의 입구(플로어 가장자리) → 통로 끝 → (방위가 10도 넘게 다르면 객석 뒤를 따라 돌아서) → 계단실.
+    반환: {"방위": 통로 방위, "길": [[동쪽 m, 북쪽 m], ...], "길이_m": 길의 전체 길이}. [가정 G] 통로와 계단실의 연결은 도면 미확인.
+    """
+    gap = min(FLOOR_PASSAGE_DEG, key=lambda g: abs((g - deg + 180) % 360 - 180))
+    turn = (deg - gap + 180) % 360 - 180
+    n = max(1, math.ceil(abs(turn) / 10))
+    polar_pts = [(gap, FLOOR_EDGE_M), (gap, PASSAGE_TOP_M)] + [(gap + turn * i / n, BACK_WALK_M) for i in range(1, n)] + [(deg, r_m)]
+    pts = [[round(r * math.sin(math.radians(b)), 2), round(r * math.cos(math.radians(b)), 2)] for b, r in polar_pts]
+    length = sum(math.dist(a, b) for a, b in zip(pts, pts[1:]))
+    return {"방위": gap, "길": pts, "길이_m": round(length, 1)}
 STAGE_SOUTH_CLOSED = ["E-10", "E-11", "E-12"]  # 무대를 남쪽에 세우는 공연에서는 무대 바로 뒤의 1-1문을 관객이 쓰지 않음
 M_PER_PT = 0.2525  # 도면 pt → m. 외부 문 9곳의 반지름(도면 평균 260pt)을 평면도 그림·3D 모델의 65.6m에 맞춘 값
 
@@ -212,6 +233,37 @@ CHO_LAYOUT_NOTE = (
     "예매 1층 1~15구역 4,154 + 예매 2층 24~43구역 4,681 + 휠체어석 82(공식 좌석 안내도에 있음, 좌석 수는 도면 기준이고 판매 수 미확인). "
     "무대 뒤 S16~S23·S44~S52와 BOX는 0명. "
     "캡처 회차 미상이라 3회 모두 같다고 봄. 플로어 블록 위치와 게이트로 가는 경로는 가정"
+)
+# 정체 모델(선택형 계산, model/egress.py simulate의 '정체_모델'). 기존 시나리오는 그대로 두고 J로 시작하는 시나리오에만 씁니다.
+# 생각: 관객은 공연이 끝나고 몇 분 안에 일어나고(0~5분), 건물 안에서는 좌석 통로·계단·복도·문에서 밀리며, 역 쪽 문으로 쏠린다.
+# 문을 나선 뒤에도 공원 안에 한동안 머문다(걷기·대기). 아래 값은 모두 가정이고 도면·현장 확인 전입니다.
+JAM_PREMOVE_MIN = [0, 5]  # 자리에서 일어나는 시간대
+JAM_AISLE_PER_S = {"1": 3.1, "2": 0.8, "3": 0.75}  # 구역 하나에서 통로로 나오는 인원(명/초). 근거: data/raw/seat_dims_v1/README.md
+#   2·3층: 구역마다 세로 통로가 가운데 한 곳(자리어때 좌석 배열), 폭 약 1.1m(사이버투어 사진 비교, 유효 0.8m).
+#   2층은 줄마다 단차 20cm라 계단 1.0명/초/m → 0.8, 3층은 줄마다 45cm로 가팔라 0.94명/초/m → 0.75
+#   플로어 블록: 폭 1.5m 평지 통로 2곳(유효 1.2m × 1.3 × 2, 가정)
+JAM_DENSITY = 3.0  # 줄 선 사람의 밀도(명/㎡). 점으로 들어오는 선의 넓이 × 이 값까지 설 수 있고, 꽉 차면 앞 구간이 막힘
+JAM_OUTSIDE_WEIGHT = 0.25  # 문을 고를 때 문 밖 도보 거리를 따지는 정도(0 = 건물 안 거리만, 1 = 문 밖 거리도 똑같이)
+OUTSIDE_M_PER_MIN = 80.0  # 문 밖 도보 1분을 거리로 바꾸는 값(분속 80m)
+JAM_PARK_DWELL_MIN = [5, 35]  # 문을 나선 뒤 공원을 벗어나기까지(분, 고르게). 로이킴 11/21·22의 공원 인구 감소에 맞춘 값이라 다른 공연에서는 검증 전
+
+
+def jam_model() -> dict:
+    """정체 모델 설정. 목적지별 비율과 문 밖 도보 시간은 web/data/outside.json(지하철 승차·주차 자료로 정한 값)을 씁니다."""
+    outside = json.loads((ROOT / "web" / "data" / "outside.json").read_text(encoding="utf-8"))
+    return {
+        "좌석_통로_명_초": JAM_AISLE_PER_S, "대기_밀도_명_m2": JAM_DENSITY, "문밖_가중": JAM_OUTSIDE_WEIGHT,
+        "목적지": [
+            {"이름": d["id"], "비율": d["비율"], "문밖_m": {door: d["도보_분_게이트"][gate] * OUTSIDE_M_PER_MIN for door, gate in outside["문_게이트"].items()}}
+            for d in outside["destinations"]
+        ],
+    }
+
+
+JAM_NOTE = (
+    "정체 모델: 관객이 종료 후 0~5분에 일어난다고 두고, 좌석 통로에서 나오는 속도 제한(구역당 2층 0.8명/초·3층 0.75명/초: 구역마다 통로 1곳, 폭 약 1.1m), "
+    "대기 공간 제한(3명/㎡, 꽉 차면 앞 구간이 막힘), 목적지(역·주차장 등)에 따른 문 고르기(문 밖 거리의 25% 반영)를 계산. "
+    "공원 인구와 비교할 때는 문을 나선 뒤 5~35분에 걸쳐 공원을 벗어난다고 봄. 값은 모두 가정이며 5~35분은 로이킴 두 회차에 맞춘 값"
 )
 ROYKIM_LAYOUT_NOTE = (
     "플로어 F1~F8 2,040석과 예매 1F(S01~S15) 12열 이상 2,454석을 채우고, 관객 약 8,000명(연합뉴스)의 나머지 3,506명을 "
@@ -310,7 +362,9 @@ def main() -> None:
         deg = bearing(*evid[s], c2)
         node = f"FX-{round(deg):03d}"
         floor_exits[s] = node
-        layout["floor_exits"][node] = [round(FLOOR_EDGE_M * math.sin(math.radians(deg)), 1), round(FLOOR_EDGE_M * math.cos(math.radians(deg)), 1)]
+        # 플로어 출구 = 이 계단실로 이어지는 모서리 통로의 입구(플로어 가장자리). 블록에서 입구까지의 거리에 통로 길이를 더해 길을 고름
+        layout.setdefault("floor_passages", {})[node] = floor_passage(deg, radius_m(*evid[s], c2))
+        layout["floor_exits"][node] = [round(v, 1) for v in layout["floor_passages"][node]["길"][0]]
         for target, kind, length, width in FLOOR_EXIT_ROUTES[s]:
             where = f"1층 복도→{target[2:]}문" if target.startswith("G-1-") else f"계단으로 2층 {target[2:] + '문 게이트 홀' if target.startswith('G-') else '복도 ' + target}"
             links.append((node, target, length, width, kind, f"계단실 {s}(플로어 둘레)→{where}. 위치는 1·2층 평면도, [가정 G] 길이·폭 미확인"))
@@ -348,6 +402,7 @@ def main() -> None:
     write("id_map.csv", idmap, ["모델ID", "원본ID", "종류", "각도_도", "반지름_m", "붙는_복도", "확인"])
     (OUT_DIR / "layout.json").write_text(json.dumps(layout, ensure_ascii=False, indent=2), encoding="utf-8")
     cho = cho_layout()
+    jam = jam_model()
     params = {
         "_설명": "실제 좌석 수(14,151석, 플로어는 공연별 시나리오) + 가정 경로. 가정 A~F는 model/make_real.py 맨 위 설명 참고.",
         "dt_s": 5,
@@ -359,6 +414,8 @@ def main() -> None:
         # 플로어 블록에서 둘레 출구(계단실)까지: 출구별 플로어 가장자리 좌표(동쪽·북쪽 m)와 그 뒤 객석 아래 통로 길이
         "floor_exits": {floor_exits[s]: layout["floor_exits"][floor_exits[s]] for s in floor_exits},
         "floor_tunnel_m": FLOOR_TUNNEL_M,
+        # 출구별로 플로어 가장자리(모서리 통로 입구)에서 계단실까지 가는 길과 그 길이. 흐름 그림도 이 길을 그린다
+        "floor_passages": {floor_exits[s]: layout["floor_passages"][floor_exits[s]] for s in floor_exits},
         "플로어_기본경로": {
             "_설명": "[가정 F] 블록 배치 없이 플로어 인원만 넣었을 때 쓰는 경로. 로이킴 입장 안내대로 2-1문(서)·2-3문(동) 게이트 홀로 절반씩 나감. "
             "플로어→게이트 홀 경로(1층 통로·계단)는 길이 60m, 폭 4.8m(계단 2곳) 가정.",
@@ -396,6 +453,14 @@ def main() -> None:
                 "입력_근거": f"출발 범위는 로이킴 11/21·22 보정값을 그대로 썼다. {CHO_LAYOUT_NOTE}.",
             },
             "T4": {"설명": "동시 출발 (손계산 비교용)", "동시_출발": True},
+            "J1120": {
+                "설명": f"로이킴 배치 · {JAM_NOTE}", **ROYKIM_LAYOUT, "premove_min": JAM_PREMOVE_MIN,
+                "정체_모델": jam, "공원_체류_분": JAM_PARK_DWELL_MIN, "입력_근거": JAM_NOTE + ".",
+            },
+            "J1127": {
+                "설명": f"조용필 배치 · {JAM_NOTE}", **cho, "premove_min": JAM_PREMOVE_MIN,
+                "정체_모델": jam, "공원_체류_분": JAM_PARK_DWELL_MIN, "입력_근거": JAM_NOTE + ".",
+            },
         },
     }
     # 구역별 출구 배정(model/assign.py 결과)이 있으면 시나리오 S4로 넣음
