@@ -330,6 +330,9 @@ const doc = new Document({
     { reference: "num", levels: [{ level: 0, format: LevelFormat.DECIMAL, text: "%1.", alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 400, hanging: 280 } } } }] },
   ] },
   sections: [
+    // 표지: docs/proposal/cover/cover.html을 A4로 찍은 사진(요약 1장·상세 10장 분량과 별개)
+    { properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 0, bottom: 0, left: 0, right: 0, header: 0, footer: 0 } } },
+      children: [new Paragraph({ spacing: { before: 0, after: 0 }, children: [new ImageRun({ type: "jpg", data: fs.readFileSync(IMG + "cover.jpg"), transformation: { width: 793, height: 1121 } })] })] },
     { properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1080, bottom: 1080, left: 1080, right: 1080 } } },
       children: [new Paragraph({ children: [t("o 기획 요약서 (1장 이내)", { bold: true, color: "5B6676" })], spacing: { after: 120 } }), ...summary] },
     { properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1080, bottom: 1080, left: 1080, right: 1080 }, pageNumbers: { start: 1 } } },
