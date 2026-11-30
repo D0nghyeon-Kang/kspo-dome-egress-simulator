@@ -1,0 +1,365 @@
+{
+ "회차": "1129_조용필",
+ "고정_시각": "2026-11-28 23:25:27",
+ "공식시작_KST": "2026-11-29 17:00:00",
+ "조건": "보정(R1127) · 균등",
+ "방법": "50%까지 기존 예측 유지, 이후 경과 시간을 두 회차의 관측 50→90% 소요시간 중앙값에 맞춰 늘림",
+ "주평가": "공식 예정 종료 기준 90% 도달 시각 절대오차(분). 19:25 기준은 별도 비교",
+ "학습회차": [
+  {
+   "회차": "1127_조용필",
+   "공식예정종료_KST": "2026-11-27 21:10:00",
+   "기존예측90_KST": "2026-11-27 21:50:42",
+   "공원관측50_KST": "2026-11-27 21:43:17",
+   "공원관측90_KST": "2026-11-27 22:15:45",
+   "기존90이_빨랐던_분": 25.049999999999997,
+   "관측50에서90_분": 32.46875,
+   "기존50에서90_분": 15.200000000000003,
+   "고정예측_SHA256": "0e57a29e9fa2091bcc5c26c9aaa8010f6a8503c8b0b423851a973301b80c7102"
+  },
+  {
+   "회차": "1128_조용필",
+   "공식예정종료_KST": "2026-11-28 20:10:00",
+   "기존예측90_KST": "2026-11-28 20:50:42",
+   "공원관측50_KST": "2026-11-28 20:41:34",
+   "공원관측90_KST": "2026-11-28 21:12:53",
+   "기존90이_빨랐던_분": 22.174999999999997,
+   "관측50에서90_분": 31.3125,
+   "기존50에서90_분": 15.200000000000003,
+   "고정예측_SHA256": "62422bc0090c658de9d3bc08f76a5fee7c372ef695a0b9d4a0dd26b4cf51e5ea"
+  }
+ ],
+ "학습인구_27_SHA256": "bfb05599051f226063fda8e20ae243ffa271afdc6ca0d78b1cecdb61dd46e604",
+ "학습원본목록_28": [
+  {
+   "repo": "uiseokys/kspo-roykim-egress-collector",
+   "commit": "0ae51340191710533474cf83fc1c02154a41ef09",
+   "path": "citydata/data/1128_조용필/A-46121637466-1.csv",
+   "blob": "752db9fb1e7d51b5db9299a17453a5bd7abf22e7",
+   "local": "A-46121637466-1.csv",
+   "stored": "blobs/752db9fb1e7d51b5db9299a17453a5bd7abf22e7"
+  },
+  {
+   "repo": "uiseokys/kspo-roykim-egress-collector",
+   "commit": "0ae51340191710533474cf83fc1c02154a41ef09",
+   "path": "citydata/data/1128_조용필/A-46121637466-1.parking.csv",
+   "blob": "7d55d6ec2156d9fff955bcf21435fc9f1d4f9c4a",
+   "local": "A-46121637466-1.parking.csv",
+   "stored": "blobs/7d55d6ec2156d9fff955bcf21435fc9f1d4f9c4a"
+  },
+  {
+   "repo": "uiseokys/kspo-roykim-egress-collector",
+   "commit": "0ae51340191710533474cf83fc1c02154a41ef09",
+   "path": "citydata/data/1128_조용필/B-46137911795-1.csv",
+   "blob": "5f5991030feed0d6301a386c84510bc315bca2d1",
+   "local": "B-46137911795-1.csv",
+   "stored": "blobs/5f5991030feed0d6301a386c84510bc315bca2d1"
+  },
+  {
+   "repo": "uiseokys/kspo-roykim-egress-collector",
+   "commit": "0ae51340191710533474cf83fc1c02154a41ef09",
+   "path": "citydata/data/1128_조용필/B-46137911795-1.parking.csv",
+   "blob": "1556d56ae3c553f8c3baa6a719d79ea57ee7006e",
+   "local": "B-46137911795-1.parking.csv",
+   "stored": "blobs/1556d56ae3c553f8c3baa6a719d79ea57ee7006e"
+  },
+  {
+   "repo": "uiseokys/kspo-roykim-egress-collector",
+   "commit": "0ae51340191710533474cf83fc1c02154a41ef09",
+   "path": "citydata/data/1128_조용필/P1-46024800925-1.csv",
+   "blob": "272458e824cac0c24f52f4f3776b20137018ab89",
+   "local": "P1-46024800925-1.csv",
+   "stored": "blobs/272458e824cac0c24f52f4f3776b20137018ab89"
+  },
+  {
+   "repo": "uiseokys/kspo-roykim-egress-collector",
+   "commit": "0ae51340191710533474cf83fc1c02154a41ef09",
+   "path": "citydata/data/1128_조용필/P1-46024800925-1.parking.csv",
+   "blob": "f66efe099a210ee77ca3cc6b3bfff07ea828e315",
+   "local": "P1-46024800925-1.parking.csv",
+   "stored": "blobs/f66efe099a210ee77ca3cc6b3bfff07ea828e315"
+  },
+  {
+   "repo": "uiseokys/kspo-roykim-egress-collector",
+   "commit": "0ae51340191710533474cf83fc1c02154a41ef09",
+   "path": "citydata/data/1128_조용필/P2-46056904751-1.csv",
+   "blob": "73921458344282baf6c4c6fc2a40f42133e700a3",
+   "local": "P2-46056904751-1.csv",
+   "stored": "blobs/73921458344282baf6c4c6fc2a40f42133e700a3"
+  },
+  {
+   "repo": "uiseokys/kspo-roykim-egress-collector",
+   "commit": "0ae51340191710533474cf83fc1c02154a41ef09",
+   "path": "citydata/data/1128_조용필/P2-46056904751-1.parking.csv",
+   "blob": "ed6927cc171a2f3e72d2111560eb0b9efb94decf",
+   "local": "P2-46056904751-1.parking.csv",
+   "stored": "blobs/ed6927cc171a2f3e72d2111560eb0b9efb94decf"
+  },
+  {
+   "repo": "uiseokys/kspo-roykim-egress-collector",
+   "commit": "0ae51340191710533474cf83fc1c02154a41ef09",
+   "path": "citydata/data/1128_조용필/P3-46082679033-1.csv",
+   "blob": "0acac606b902096ebf447b0cdc009bdb40d7ed70",
+   "local": "P3-46082679033-1.csv",
+   "stored": "blobs/0acac606b902096ebf447b0cdc009bdb40d7ed70"
+  },
+  {
+   "repo": "uiseokys/kspo-roykim-egress-collector",
+   "commit": "0ae51340191710533474cf83fc1c02154a41ef09",
+   "path": "citydata/data/1128_조용필/P3-46082679033-1.parking.csv",
+   "blob": "3387fc3996ed43320ecb1ff457cf4204a088ceed",
+   "local": "P3-46082679033-1.parking.csv",
+   "stored": "blobs/3387fc3996ed43320ecb1ff457cf4204a088ceed"
+  },
+  {
+   "repo": "uiseokys/kspo-roykim-egress-collector",
+   "commit": "0ae51340191710533474cf83fc1c02154a41ef09",
+   "path": "citydata/data/1128_조용필/P4-46103046317-1.csv",
+   "blob": "bd1847fd8e1c79585a0a941f97b23d707c3e4681",
+   "local": "P4-46103046317-1.csv",
+   "stored": "blobs/bd1847fd8e1c79585a0a941f97b23d707c3e4681"
+  },
+  {
+   "repo": "uiseokys/kspo-roykim-egress-collector",
+   "commit": "0ae51340191710533474cf83fc1c02154a41ef09",
+   "path": "citydata/data/1128_조용필/P4-46103046317-1.parking.csv",
+   "blob": "d58b88ffc81d754cb229cd5bd20007ef8b8c5c54",
+   "local": "P4-46103046317-1.parking.csv",
+   "stored": "blobs/d58b88ffc81d754cb229cd5bd20007ef8b8c5c54"
+  },
+  {
+   "repo": "D0nghyeon-Kang/kspo-dome-egress-simulator",
+   "commit": "7825394f487e884626cecb72ba91ad9bcfab48f1",
+   "path": "data/raw/population/1128_조용필.csv",
+   "blob": "1b224755c7ecee9a304a641b3a012e8e399dfc6c",
+   "local": "team-1128_조용필.csv",
+   "stored": "blobs/1b224755c7ecee9a304a641b3a012e8e399dfc6c"
+  },
+  {
+   "repo": "D0nghyeon-Kang/kspo-dome-egress-simulator",
+   "commit": "7825394f487e884626cecb72ba91ad9bcfab48f1",
+   "path": "validation/shows.json",
+   "blob": "1f516fda649ba2f2dab66e2d0526d7eadf101419",
+   "local": "team-shows.json",
+   "stored": "blobs/1f516fda649ba2f2dab66e2d0526d7eadf101419"
+  }
+ ],
+ "기존회차예측_SHA256": "30df197983d82368fc0d99c654dd17fd7c66edb0c7632fa9f111499af2448ab5",
+ "종료대안_SHA256": "998ae6a42df36d95d4333db80cbecc2bfed7de41759c55edbe98ffed970317b6",
+ "50%_분": 25.5,
+ "기존90%_분": 40.7,
+ "후반시간_배수": 2.098067434210526,
+ "보정90%_분": 57.390625,
+ "후반보정_누적곡선_경과분_비율": [
+  [
+   0,
+   0.0
+  ],
+  [
+   1,
+   0.0
+  ],
+  [
+   2,
+   0.0
+  ],
+  [
+   3,
+   0.0
+  ],
+  [
+   4,
+   0.0
+  ],
+  [
+   5,
+   0.0
+  ],
+  [
+   6,
+   0.0
+  ],
+  [
+   7,
+   0.0124
+  ],
+  [
+   8,
+   0.0387
+  ],
+  [
+   9,
+   0.065
+  ],
+  [
+   10,
+   0.0913
+  ],
+  [
+   11,
+   0.1176
+  ],
+  [
+   12,
+   0.144
+  ],
+  [
+   13,
+   0.1703
+  ],
+  [
+   14,
+   0.1966
+  ],
+  [
+   15,
+   0.2229
+  ],
+  [
+   16,
+   0.2492
+  ],
+  [
+   17,
+   0.2755
+  ],
+  [
+   18,
+   0.3019
+  ],
+  [
+   19,
+   0.3282
+  ],
+  [
+   20,
+   0.3545
+  ],
+  [
+   21,
+   0.3808
+  ],
+  [
+   22,
+   0.4071
+  ],
+  [
+   23,
+   0.4334
+  ],
+  [
+   24,
+   0.4597
+  ],
+  [
+   25,
+   0.4861
+  ],
+  [
+   25.5,
+   0.5
+  ],
+  [
+   26.549033717105264,
+   0.5124
+  ],
+  [
+   28.647101151315788,
+   0.5387
+  ],
+  [
+   30.745168585526315,
+   0.565
+  ],
+  [
+   32.84323601973684,
+   0.5913
+  ],
+  [
+   34.94130345394737,
+   0.6176
+  ],
+  [
+   37.03937088815789,
+   0.644
+  ],
+  [
+   39.13743832236842,
+   0.6703
+  ],
+  [
+   41.235505756578945,
+   0.6966
+  ],
+  [
+   43.33357319078947,
+   0.7229
+  ],
+  [
+   45.431640625,
+   0.7492
+  ],
+  [
+   47.52970805921052,
+   0.7755
+  ],
+  [
+   49.627775493421055,
+   0.8019
+  ],
+  [
+   51.725842927631575,
+   0.8282
+  ],
+  [
+   53.8239103618421,
+   0.8545
+  ],
+  [
+   55.92197779605263,
+   0.8808
+  ],
+  [
+   57.390625,
+   0.9
+  ],
+  [
+   58.02004523026316,
+   0.9071
+  ],
+  [
+   60.11811266447368,
+   0.9334
+  ],
+  [
+   62.216180098684205,
+   0.9597
+  ],
+  [
+   64.31424753289474,
+   0.9861
+  ],
+  [
+   66.41231496710526,
+   1.0
+  ],
+  [
+   68.51038240131578,
+   1.0
+  ]
+ ],
+ "종료기준별": {
+  "공식 예정 종료": {
+   "종료_KST": "2026-11-29 19:10",
+   "50%_KST": "2026-11-29 19:35:30",
+   "기존90%_KST": "2026-11-29 19:50:42",
+   "보정90%_KST": "2026-11-29 20:07:23"
+  },
+  "이전 회차 보정 종료": {
+   "종료_KST": "2026-11-29 19:25:00",
+   "50%_KST": "2026-11-29 19:50:30",
+   "기존90%_KST": "2026-11-29 20:05:42",
+   "보정90%_KST": "2026-11-29 20:22:23"
+  }
+ }
+}

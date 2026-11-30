@@ -9,6 +9,11 @@
 
 v1 단순화: 줄이 아무리 길어도 앞 구간을 막지 않는다고 봅니다(대기 공간 무제한).
 
+정체 모델(선택): 시나리오에 '정체_모델'을 주면 아래 세 가지를 더 계산합니다(simulate 설명 참고).
+- 좌석 통로: 구역(블록) 하나에서 통로로 나올 수 있는 인원을 제한 → 좌석에서부터 줄이 생김
+- 대기 공간: 점마다 설 수 있는 인원이 정해져 있어, 꽉 차면 그 점으로 들어오는 앞 구간이 막힘
+- 문 고르기: 가는 곳(역·주차장 등)에 따라 문 밖에서 걸을 거리까지 보고 문을 고름 → 역 쪽 문으로 쏠림
+
 사용법
   python3 -m model.egress --data data/processed/sample --scenario S0 --out results/S0
 """
@@ -20,7 +25,7 @@ import csv
 import heapq
 import json
 import math
-from collections import defaultdict
+from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -170,6 +175,8 @@ class Result:
     timeline: list[dict] = field(default_factory=list)
     routes: dict[str, list[str]] = field(default_factory=dict)
     door_out_by_step: dict[str, dict[int, float]] = field(default_factory=dict)  # 외부 문 → {스텝: 나간 인원}
+    door_out_by_destination: dict[str, dict[str, dict[int, float]]] = field(default_factory=dict)
+    queue_duration_s: float = 0.0
 
 
 def departure_weights(steps: int, profile: str) -> list[float]:
@@ -205,7 +212,7 @@ def show_layout(net: Network, scenario: dict, params: dict | None = None) -> Net
       'S01~S15'처럼 묶음으로 주면 그 묶음의 좌석 수에 비례해 나눕니다(구역군_인원이라는 이름으로 줘도 같습니다).
     - 플로어 {블록: {"좌석": 명, "위치": [동쪽 m, 북쪽 m]}}: 공연마다 까는 플로어 의자석. 플로어는 넓게 트인 공간이라
       한 점에 모으지 않고, 블록 위치에서 쓸 수 있는 둘레 출구(플로어_출구, 없으면 params의 floor_exits 전부)마다
-      실제 거리(+객석 아래 통로 floor_tunnel_m)만큼의 길을 놓습니다. 어느 출구로 갈지는 다른 구역과 같은 규칙
+      실제 거리(+그 출구의 통로 길이 floor_passages[출구]["길이_m"], 없으면 floor_tunnel_m)만큼의 길을 놓습니다. 어느 출구로 갈지는 다른 구역과 같은 규칙
       (밖까지 가장 짧은 길, 거의 같으면 통과 가능 인원에 비례)으로 정해집니다. 구역 이름은 'Z1-블록-FX'.
       "위치" 대신 "출구": 점 하나만 주면 그 점으로 가는 통로 하나만 놓습니다(구역 이름 'Z1-블록-출구').
     - 플로어_인원: 플로어 관객 수를 직접 줄 때. 플로어 블록이 있으면 블록 좌석 수에 비례해 이 인원으로 맞추고,
@@ -240,6 +247,7 @@ def show_layout(net: Network, scenario: dict, params: dict | None = None) -> Net
         links = list(net.links)
         exits = (params or {}).get("floor_exits", {})
         tunnel = float((params or {}).get("floor_tunnel_m", 0.0))
+        passages = (params or {}).get("floor_passages", {})  # 출구별 통로 길이(없으면 floor_tunnel_m)
         block_seats = sum(float(spec["좌석"]) for spec in blocks.values())
         scale = floor_n / block_seats if floor_n is not None and block_seats else 1.0  # 플로어 인원을 직접 준 경우
         for block, spec in blocks.items():
@@ -256,7 +264,8 @@ def show_layout(net: Network, scenario: dict, params: dict | None = None) -> Net
                             if exit_ not in nodes or exit_ not in exits:
                                 raise ValueError(f"플로어 출구 {exit_}가 연결망에 없습니다.")
                             dx, dy = exits[exit_][0] - x, exits[exit_][1] - y
-                            links.append(Link(zone, exit_, math.sqrt(dx * dx + dy * dy) + tunnel, FLOOR_AISLE_M[1], "평지"))
+                            beyond = float(passages.get(exit_, {}).get("길이_m", tunnel))
+                            links.append(Link(zone, exit_, math.sqrt(dx * dx + dy * dy) + beyond, FLOOR_AISLE_M[1], "평지"))
                         zones[zone] = float(spec["좌석"]) * scale / (n * n)
                         fixed.add(zone)
             else:
@@ -291,6 +300,42 @@ def show_layout(net: Network, scenario: dict, params: dict | None = None) -> Net
     return Network(zones, links)
 
 
+class PassageQueue:
+    """FIFO batches. Routes arriving in the same simulation step share its capacity."""
+    def __init__(self):
+        self.batches = deque()
+        self.size = 0.0
+
+    def enter(self, step, route, amount):
+        if amount <= 0:
+            return
+        if not self.batches or self.batches[-1][0] != step:
+            self.batches.append((step, defaultdict(float)))
+        self.batches[-1][1][route] += amount
+        self.size += amount
+
+    def serve(self, capacity):
+        released = defaultdict(float)
+        oldest = None
+        while capacity > 0 and self.batches:
+            entered, routes = self.batches[0]
+            total = sum(routes.values())
+            take = min(total, capacity)
+            if oldest is None and take > 1e-9:
+                oldest = entered
+            for route, amount in routes.items():
+                part = amount if take == total else amount * (take / total)
+                released[route] += part
+                routes[route] -= part
+            if take == total:
+                self.batches.popleft()
+            self.size -= take
+            capacity -= take
+        if not self.batches:
+            self.size = 0.0
+        return released, oldest
+
+
 def simulate(net: Network, params: dict, scenario: dict | None = None, max_hours: float = 6) -> Result:
     scenario = scenario or {}
     if "문_폭_m" in scenario:
@@ -306,6 +351,12 @@ def simulate(net: Network, params: dict, scenario: dict | None = None, max_hours
     closed = set(scenario.get("닫는_문", []))
     zone_delay_min: dict[str, float] = scenario.get("구역_출발_지연_분", {})
     hops = next_hops(net, closed, params)
+    # 정체 모델(선택). 없으면 아래 값들이 모두 비어 기존 계산과 똑같습니다.
+    jam: dict = scenario.get("정체_모델") or {}
+    aisle_rate: dict = jam.get("좌석_통로_명_초", {})  # {층: 구역 하나에서 통로로 나올 수 있는 인원(명/초)}
+    density = float(jam.get("대기_밀도_명_m2", 0) or 0)  # 줄 선 사람의 밀도. 점의 넓이 × 이 값까지만 설 수 있음
+    dests: list = jam.get("목적지", [])  # [{이름, 비율, 문밖_m: {문: 문 밖에서 걸을 거리}}]
+    outside_w = float(jam.get("문밖_가중", 1.0))  # 문을 고를 때 문 밖 거리를 얼마나 따지는지(0 = 안 따짐)
     # 구역별 출구 배정: {구역 접두어(예: 'Z2-S05'): 게이트 홀(예: 'G-2-2')}. 배정된 관객은 다른 게이트 홀을 닫은 길로만 갑니다.
     zone_gate: dict[str, str] = scenario.get("구역_게이트", {})
     halls = sorted({n for link in net.links for n in (link.a, link.b) if n.startswith("G-")})
@@ -321,6 +372,23 @@ def simulate(net: Network, params: dict, scenario: dict | None = None, max_hours
             if zone.startswith(prefix) and len(prefix) > len(best):
                 best = prefix
         return zone_gate[best] if best else ""
+
+    # 문 고르기: 목적지마다 '건물 안 거리 + 문밖_가중 × 문 밖 거리'가 짧은 문으로 가는 길을 따로 구합니다(이동 시간은 원래 길이로 계산).
+    destination_by_route = {}
+    dest_share: list[tuple[str, float]] = []
+    share_sum = sum(float(d.get("비율", 0)) for d in dests)
+    for k, d in enumerate(dests):
+        if share_sum <= 0 or float(d.get("비율", 0)) <= 0:
+            continue
+        label = f"D{k}"
+        far = d.get("문밖_m", {})
+        biased = Network(net.zones, [
+            Link(l.a, l.b, l.length_m + outside_w * float(far.get(l.a if l.b == OUT else l.b, 0.0)), l.width_m, l.kind) if OUT in (l.a, l.b) else l
+            for l in net.links])
+        hops_by[label] = next_hops(biased, closed, params)
+        if d.get("이름"):
+            destination_by_route[label] = d["이름"]
+        dest_share.append((label, float(d["비율"]) / share_sum))
 
     link_by_pair = {}
     for link in net.links:
@@ -340,30 +408,47 @@ def simulate(net: Network, params: dict, scenario: dict | None = None, max_hours
         raise ValueError("출발 범위는 0 이상이고 시작이 끝보다 늦을 수 없습니다.")
     n_steps = max(1, round(60 * (p1 - p0) / dt))
     weights = departure_weights(n_steps, scenario.get("premove_profile", "uniform"))
+    mode = scenario.get("시차_방식", "개별지연")
+    if mode not in ("개별지연", "안내방송"):
+        raise ValueError("시차_방식은 개별지연 또는 안내방송입니다.")
+    ready_start = round(60 * p0 / dt)
     departures: dict[int, list[tuple[str, float, str]]] = defaultdict(list)
+    compliance = float(scenario.get("시차_안내_준수율", 1))
+    if not 0 <= compliance <= 1:
+        raise ValueError("시차 안내 준수율은 0~1입니다.")
     for zone, people in net.zones.items():
         if people <= 0:
             continue
         delay_s = 60 * sum(v for prefix, v in zone_delay_min.items() if zone.startswith(prefix))
         first_step = int(round((delay_s + 60 * p0) / dt))
+        cue_step = math.ceil(delay_s / dt)
         per_step = people / n_steps
         g = gate_of(zone)
         # 배정을 따르는 비율(기본 1). 나머지는 배정 없이 가까운 길로 감
         follow = float(scenario.get("배정_따름_비율", 1.0)) if g else 1.0
+        # 배정이 없는 관객은 목적지 비율대로 나뉘어 각자 문을 고름(정체 모델). 목적지가 없으면 가까운 길로
+        free = dest_share or [("", 1.0)]
         for i, weight in enumerate(weights):
-            if follow < 1.0:
-                departures[first_step + i].append((zone, per_step * weight * follow, g))
-                departures[first_step + i].append((zone, per_step * weight * (1.0 - follow), ""))
-            else:
-                departures[first_step + i].append((zone, per_step * weight, g))
+            amount = per_step * weight
+            ready = ready_start + i
+            leave = max(ready, cue_step) if mode == "안내방송" else first_step + i
+            parts = [(g, amount * follow)] if g else []
+            parts += [(label, amount * (1.0 - follow if g else 1.0) * share) for label, share in free if (1.0 - follow if g else 1.0) > 0]
+            for label, part in parts:
+                if delay_s and compliance < 1:
+                    departures[ready].append((zone, part * (1 - compliance), label))
+                    part *= compliance
+                if part > 0:
+                    departures[leave].append((zone, part, label))
 
-    # 상태: 선(방향 포함)별 줄. 배정 게이트(없으면 '')별로 나눠 들고, 통과 인원은 줄 비율대로 나눔
-    queues: dict[tuple[str, str], dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    queues: dict[tuple[str, str], PassageQueue] = defaultdict(PassageQueue)
+    queued_steps = 0
     arrivals: dict[int, list[tuple[tuple[str, str], float, str]]] = defaultdict(list)
     passed_minute: dict[tuple[str, str], float] = defaultdict(float)
     max_queue: dict[str, float] = defaultdict(float)
     max_wait: dict[str, float] = defaultdict(float)
     door_counts: dict[str, float] = defaultdict(float)
+    tagged_out = defaultdict(lambda: defaultdict(lambda: defaultdict(float)))
     door_out: dict[str, dict[int, float]] = defaultdict(lambda: defaultdict(float))
     out_by_step: list[float] = []
     total = sum(net.zones.values())
@@ -374,44 +459,94 @@ def simulate(net: Network, params: dict, scenario: dict | None = None, max_hours
     def name(pair):
         return f"{pair[0]}→{pair[1]}"
 
+    # 대기 공간(정체 모델): 점에 설 수 있는 인원 = 그 점으로 들어오는 선들의 넓이(길이 × 폭) × 대기 밀도.
+    # 좌석 구역과 OUT은 제한이 없고, 복도 구간끼리 오가는 것은 막지 않습니다(서로 마주 보고 막혀 영원히 못 움직이는 일을 피하려고).
+    room: dict[str, float] = {}
+    if density > 0:
+        inflow: dict[str, set[str]] = defaultdict(set)
+        for table in hops_by.values():
+            for node, nexts in table.items():
+                for nxt, _ in nexts:
+                    inflow[nxt].add(node)
+        for node, sources in inflow.items():
+            if node != OUT and node not in net.zones:
+                room[node] = density * sum(link_by_pair[(a, node)].length_m * link_by_pair[(a, node)].width_m for a in sources)
+    transit: dict[str, float] = defaultdict(float)  # 점 → 그 점으로 걸어오는 중인 인원
+
+    def section_of(zone: str) -> str:
+        return "-".join(zone.split("-")[:2])
+
     for step in range(limit):
         # 1) 도착: 다음 선의 줄에 서거나 OUT으로 나감
         out_now = 0.0
         for pair, amount, g in arrivals.pop(step, []):
+            if room:
+                transit[pair[1]] -= amount
             if pair[1] == OUT:
                 out_now += amount
                 door_counts[pair[0]] += amount
                 door_out[pair[0]][step] += amount
+                if g in destination_by_route:
+                    tagged_out[destination_by_route[g]][pair[0]][step] += amount
             else:
                 for nxt, share in hops_by[g][pair[1]]:
-                    queues[(pair[1], nxt)][g] += amount * share
+                    queues[(pair[1], nxt)].enter(step, g, amount * share)
         # 2) 출발: 구역에서 다음 선의 줄에 섬
         for zone, amount, g in departures.pop(step, []):
             for nxt, share in hops_by[g][zone]:
-                queues[(zone, nxt)][g] += amount * share
+                queues[(zone, nxt)].enter(step, g, amount * share)
         # 3) 통과: 선마다 통과 가능 인원만큼 내보냄
-        for pair, by_gate in list(queues.items()):
-            waiting = sum(by_gate.values())
+        # 정체 모델에서는 그 전에 '얼마나 보낼 수 있는지'를 한꺼번에 정함(선을 보는 순서와 상관없이 같은 결과가 나오게)
+        limit_of: dict[tuple[str, str], float] = {}
+        if aisle_rate or room:
+            want = {pair: min(q.size, cap_per_step(link_by_pair[pair])) for pair, q in queues.items() if q.size > 1e-9}
+            if aisle_rate:  # 좌석 통로: 같은 구역에서 나오는 양의 합이 구역의 한도를 넘지 않게 같은 비율로 줄임
+                by_section: dict[str, float] = defaultdict(float)
+                for (a, _), v in want.items():
+                    if a in net.zones:
+                        by_section[section_of(a)] += v
+                for pair in want:
+                    a = pair[0]
+                    if a in net.zones and a[1:2] in aisle_rate and by_section[section_of(a)] > 0:
+                        want[pair] *= min(1.0, float(aisle_rate[a[1:2]]) * dt / by_section[section_of(a)])
+            if room:  # 대기 공간: 도착할 점에 남은 자리만큼만, 같은 비율로 줄여 보냄
+                standing: dict[str, float] = defaultdict(float)
+                for (a, _), q in queues.items():
+                    standing[a] += q.size
+                heading: dict[str, float] = defaultdict(float)
+                blockable = [pair for pair in want if pair[1] in room and not (pair[0].startswith("C-") and pair[1].startswith("C-"))]
+                for pair in blockable:
+                    heading[pair[1]] += want[pair]
+                for pair in blockable:
+                    b = pair[1]
+                    space = max(0.0, room[b] - standing[b] - transit[b])
+                    if heading[b] > space:
+                        want[pair] *= space / heading[b]
+            limit_of = want
+        for pair, queue in queues.items():
+            waiting = queue.size
             if waiting <= 1e-9:
                 continue
             link = link_by_pair[pair]
             cap = cap_per_step(link)
-            take = min(waiting, cap)
+            take = min(waiting, cap) if not limit_of else limit_of.get(pair, 0.0)
             remaining = waiting - take
             arrive = step + travel_steps(link)
-            for g, amt in list(by_gate.items()):
-                if amt <= 0:
-                    continue
-                t = take * (amt / waiting)
-                by_gate[g] = amt - t
-                arrivals[arrive].append((pair, t, g))
+            released, oldest = queue.serve(take)
+            if oldest is not None and oldest < step:
+                key = name(pair)
+                max_wait[key] = max(max_wait[key], (step - oldest) * dt)
+            for g, amount in released.items():
+                arrivals[arrive].append((pair, amount, g))
+            if room:
+                transit[pair[1]] += take
             if remaining > max_queue.get(name(pair), 0.0) + 1e-9:
                 max_queue[name(pair)] = remaining
-                max_wait[name(pair)] = remaining / cap * dt if cap > 0 else math.inf
             passed_minute[pair] += take
         done += out_now
         out_by_step.append(done)
-        qsum = {p: sum(q.values()) for p, q in queues.items()}
+        qsum = {p: q.size for p, q in queues.items()}
+        queued_steps += any(n >= 1 - 1e-9 for n in qsum.values())
         finished = done >= total - 1e-6 and not departures and not arrivals and not any(q > 1e-6 for q in qsum.values())
         # 마지막 1분 미만도 해당 분의 통과량에 포함한다.
         if (step + 1) * dt % 60 == 0 or finished:
@@ -440,8 +575,11 @@ def simulate(net: Network, params: dict, scenario: dict | None = None, max_hours
         door_counts=dict(door_counts),
         max_queue=dict(max_queue),
         max_wait_s=dict(max_wait),
+        queue_duration_s=queued_steps * dt,
         timeline=timeline,
         routes={node: [f"{n} ({share:.0%})" for n, share in nh] for node, nh in hops.items()},
+        door_out_by_destination={name: {door: dict(steps) for door, steps in doors.items()}
+                                 for name, doors in tagged_out.items()},
         door_out_by_step={d: dict(v) for d, v in door_out.items()},
     )
 
@@ -467,6 +605,9 @@ def summarize(res: Result, params: dict, scenario_name: str, scenario: dict) -> 
         "총_인원": round(res.total_people),
         "전원_퇴장_분": round1(res.finish_s / 60),
         "90%_퇴장_분": round1(res.t90_s / 60),
+        "대기열_지속_초": res.queue_duration_s,
+        "최대_대기_초": max(res.max_wait_s.values(), default=0),
+        "최대_대기_인원": round(max(res.max_queue.values(), default=0)),
         "병목_상위5": [{"선": k, "최대_대기_초": round(v), "최대_대기_인원": round(res.max_queue[k])} for k, v in top],
         "외부_문별_인원": {k: round(v) for k, v in sorted(res.door_counts.items())},
         "사용한_기준값": settings,

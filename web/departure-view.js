@@ -24,7 +24,7 @@ function wholePeople(bins) {
 }
 
 // SVG는 상대적인 모양, 표는 누적 반올림을 사용한 합계 보존 정수 인원.
-export function renderExitChart(figure, series) {
+export function renderExitChart(figure, series, difference = null) {
   const svg = figure.querySelector("svg"), table = figure.querySelector("table");
   const bins = Math.max(1, ...series.map((s) => s.bins.length));
   const ymax = Math.max(1, ...series.flatMap((s) => s.bins));
@@ -42,7 +42,12 @@ export function renderExitChart(figure, series) {
   for (let i = 0; i < bins; i++) {
     const x = left + i * slot;
     const band = `${i*5}~${(i+1)*5}분`;
-    rows += `<tr><th scope="row">${band}</th>${counts.map((c) => `<td>${format(c[i] ?? 0)}</td>`).join("")}</tr>`;
+    const cells = counts.map(c => `<td>${format(c[i] ?? 0)}</td>`);
+    if (difference) {
+      const delta = (counts[difference.to][i] ?? 0) - (counts[difference.from][i] ?? 0);
+      cells.push(`<td>${delta > 0 ? "+" : ""}${format(delta)}</td>`);
+    }
+    rows += `<tr><th scope="row">${band}</th>${cells.join("")}</tr>`;
     if (i % labelStep === 0) marks += `<text class="profile-axis" x="${x}" y="166" text-anchor="middle">${i*5}</text>`;
     series.forEach((s, k) => {
       const value = s.bins[i] ?? 0, bx = x + (slot-group)/2 + k*group/series.length;
@@ -54,7 +59,7 @@ export function renderExitChart(figure, series) {
   svg.innerHTML = marks + `<line class="profile-cursor" y1="${top}" y2="${bottom}" visibility="hidden"/>`;
   svg.dataset.endMinutes = bins*5;
   figure.querySelector(".exit-legend").innerHTML = series.map((s) => `<span><i class="exit-key ${s.profile}"></i>${s.name}</span>`).join("");
-  table.tHead.innerHTML = `<tr><th scope="col">종료 후</th>${series.map((s) => `<th scope="col">${s.name} (명)</th>`).join("")}</tr>`;
+  table.tHead.innerHTML = `<tr><th scope="col">종료 후</th>${series.map((s) => `<th scope="col">${s.name} (명)</th>`).join("")}${difference ? `<th scope="col">${difference.label} (명)</th>` : ""}</tr>`;
   table.tBodies[0].innerHTML = rows;
 }
 

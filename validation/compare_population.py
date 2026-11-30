@@ -121,24 +121,41 @@ def time_to(curve: list[tuple[float, float]], level: float) -> float | None:
 
 # ---------------------------------------------------------------- 계산
 
-def model_curve(data_dir: Path, scenario_name: str, walk_min: float, params=None, *, profile=None):
+def model_curve(data_dir: Path, scenario_name: str, walk_min: float, params=None, *, profile=None, net=None):
+    """net: 폭을 바꿔 보는 것처럼 연결 자료를 고쳐서 계산할 때만 넘깁니다(없으면 data_dir에서 읽음)."""
     if params is None:
         params = egress.load_params(data_dir / "params.json")
     scenario = params["scenarios"][scenario_name]
     if profile is not None:
         scenario = {**scenario, "premove_profile": profile}
-    res = egress.simulate(egress.load_network(data_dir), params, scenario)
-    dt = params["dt_s"]
+    res = egress.simulate(net or egress.load_network(data_dir), params, scenario)
+    return res, park_curve(res, params["dt_s"], walk_min, scenario.get("공원_체류_분"))
+
+
+def park_curve(res, dt, walk_min, dwell=None):
+    """Map door crossings to the park signal with the same walking assumption in every comparison."""
     steps = int(res.finish_s // dt) + 1
     per_step = [0.0] * steps
     for series in res.door_out_by_step.values():
         for step, v in series.items():
             per_step[step] += v
+    if dwell:
+        # 정체 모델: 문을 나선 뒤 공원을 벗어나기까지 걸리는 시간이 사람마다 다르다고 봄(dwell[0]~dwell[1]분에 고르게).
+        # 문을 나선 시각별 인원에 이 분포를 겹쳐 '공원을 벗어난 누적 비율'을 만든다.
+        lo, hi = (60 * float(v) for v in dwell)
+        span = max(hi - lo, 1e-9)
+        out = [(lo / 60, 0.0)]
+        for k in range(1, int((steps * dt + hi) // dt) + 2):
+            t = k * dt
+            left = sum(v * min(1.0, max(0.0, (t - (i + 1) * dt - lo) / span)) for i, v in enumerate(per_step) if v)
+            if t > lo:
+                out.append((t / 60, left / res.total_people))
+        return out
     cum, run = [], 0.0
     for i, v in enumerate(per_step):
         run += v
         cum.append(((i + 1) * dt / 60 + walk_min, run / res.total_people))
-    return res, [(walk_min, 0.0)] + cum
+    return [(walk_min, 0.0)] + cum
 
 
 def model_frac_at(curve, minute: float) -> float:

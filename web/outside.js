@@ -3,14 +3,35 @@
 // 도보 시간은 게이트별(도보_분_게이트)로 줄 수 있고, 문→게이트 대응(doorGate)이 있으면 문마다 자기 게이트 값을 씁니다.
 // 주차장은 출구 처리량(대/분)만큼만 차가 빠져나가는 대기 줄로 계산합니다(2025년 공연일 출차 실측의 10분 최대값 기준).
 
-function groupMinutes(minutes, binMin, nBins) {
-  const series = new Array(nBins).fill(0);
-  minutes.forEach((v, m) => { series[Math.floor(m / binMin)] += v; });
+export const PARKING_DELAY_MIN = 60;
+
+export function peakRanges(series, binMin) {
+  const peak = Math.max(0, ...series);
+  const ranges = [];
+  if (peak <= 1e-9) return ranges;
+  series.forEach((v, i) => {
+    if (v <= 0 || peak - v > 1e-7) return;
+    const start = i * binMin, end = start + binMin;
+    const prev = ranges.at(-1);
+    if (prev && prev[1] === start) prev[1] = end;
+    else ranges.push([start, end]);
+  });
+  return ranges;
+}
+
+export function peakBand(row) {
+  return row.peakRanges.map(([from, to]) => `${from}~${to}분`).join(", ") || "—";
+}
+
+function groupMinutes(minutes, binMin, nBins, delayMin = 0) {
+  const series = new Array(nBins + Math.ceil(delayMin / binMin)).fill(0);
+  minutes.forEach((v, m) => { series[Math.floor((m + delayMin) / binMin)] += v; });
   const total = series.reduce((s, v) => s + v, 0);
   const peak = Math.max(...series);
   const first = series.findIndex((v) => v > 1e-9);
   const last = series.length - 1 - [...series].reverse().findIndex((v) => v > 1e-9);
-  return { series, total, peak, peakFrom: series.indexOf(peak) * binMin,
+  const ranges = peakRanges(series, binMin);
+  return { series, total, peak, peakRanges: ranges, peakFrom: ranges[0]?.[0] ?? null,
     first: first < 0 ? null : first * binMin, last: first < 0 ? null : (last + 1) * binMin };
 }
 
@@ -24,6 +45,15 @@ function groupMinutes(minutes, binMin, nBins) {
 export function outsideFlow(res, dests, binMin = 5, doorGate = null) {
   const dt = res.dt;
   const doors = Object.entries(res.doorOutByStep ?? {});
+  const tagged = res.doorOutByDestination ?? {};
+  const taggedTotal = {};
+  for (const [id, byDoor] of Object.entries(tagged)) {
+    if (!dests.some((d) => d.id === id)) throw new Error(`실외 목적지 설정에 ${id}이(가) 없습니다.`);
+    for (const [door, counts] of Object.entries(byDoor)) {
+      const total = taggedTotal[door] ??= [];
+      counts.forEach((count, i) => { total[i] = (total[i] ?? 0) + count; });
+    }
+  }
   const walkOf = (d, door) => {
     const g = doorGate?.[door];
     const v = g && d.도보_분_게이트 ? d.도보_분_게이트[g] : undefined;
@@ -45,7 +75,9 @@ export function outsideFlow(res, dests, binMin = 5, doorGate = null) {
       arr.forEach((v, i) => {
         if (!v) return;
         const m = Math.floor(((i + 1) * dt + walkS) / 60);
-        arrive[m] = (arrive[m] ?? 0) + v * share;
+        const unassigned = Math.max(0, v - (taggedTotal[door]?.[i] ?? 0));
+        const people = (tagged[d.id]?.[door]?.[i] ?? 0) + unassigned * share;
+        arrive[m] = (arrive[m] ?? 0) + people;
       });
     }
     // 주차장: 차가 출구 처리량(대/분)만큼만 빠져나감 → 대기 줄
@@ -65,7 +97,9 @@ export function outsideFlow(res, dests, binMin = 5, doorGate = null) {
     const nB = Math.max(nBins, Math.ceil(leave.length / binMin) + 1);
     const arrival = groupMinutes(arrive, binMin, nB);
     const departurePeople = leave === arrive ? arrival : groupMinutes(leave, binMin, nB);
-    const vehicles = perCar ? groupMinutes(leave.map((v) => v / perCar), binMin, nB) : null;
+    const cars = perCar ? leave.map((v) => v / perCar) : null;
+    const vehicles = cars ? groupMinutes(cars, binMin, nB) : null;
+    const vehicles60 = cars ? groupMinutes(cars, binMin, nB, PARKING_DELAY_MIN) : null;
     return {
       id: d.id,
       종류: d.종류 ?? "",
@@ -76,7 +110,7 @@ export function outsideFlow(res, dests, binMin = 5, doorGate = null) {
       maxQueueCars: Math.round(maxQueueCars),
       ...departurePeople, // 기존 분석 코드의 인원 환산 시계열
       arrival,
-      vehicles,
+      vehicles, vehicles60,
     };
   });
   const len = Math.max(0, ...rows.map((r) => r.series.length));

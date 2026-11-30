@@ -27,6 +27,47 @@ DAYS = ROOT / "data" / "raw" / "data_inputs_v2" / "subway" / "day_classification
 COVERAGE = ROOT / "data" / "processed" / "parking" / "monthly_entry_coverage_2025.csv"
 
 
+def surge_profile(day, window):
+    """Summarize one complete 19:00–02:00 exit window; window is a per-minute Series."""
+    s = window.resample("5min").sum()
+    s = s.reindex(pd.date_range(day + pd.Timedelta(hours=19), day + pd.Timedelta(hours=26), freq="5min", inclusive="left"), fill_value=0)
+    if s.sum() == 0:
+        return {"비고": "출차 자료 없음"}, 0.0
+    b = float(s[: day + pd.Timedelta(hours=23)].quantile(0.2))
+    # 가장 큰 급증: 19:30 이후 30분 합이 가장 큰 곳을 찾고, 앞뒤로 바탕 수준까지 넓힘
+    roll30 = s.rolling(6).sum()
+    roll30 = roll30[roll30.index >= day + pd.Timedelta(hours=20)]  # 6칸 합의 끝이 20:00 이후 = 19:30 이후 구간
+    if roll30.empty or roll30.max() < max(6 * b * 3, 120):
+        return {"비고": "급증 없음"}, 0.0
+    peak_i = s.index.get_loc(roll30.idxmax())
+    hi = max(2.5 * b, 8.0)
+    start_i = peak_i - 5
+    while start_i > 0 and s.iloc[start_i - 1] > hi:
+        start_i -= 1
+    end_i = peak_i
+    while end_i < len(s) - 1 and s.iloc[end_i + 1] > hi:
+        end_i += 1
+    end_i += 1
+    if start_i == 0:
+        # 19:00 창 시작부터 이미 늘어나 있음 → 급증이 언제 시작됐는지 알 수 없음 (정의석 표의 '급증 시작 미확인'과 같은 판정)
+        return {"비고": "급증 시작 미확인"}, 0.0
+    if end_i == len(s):
+        return {"비고": "급증 끝 미확인"}, 0.0
+    win = s.iloc[start_i:end_i]
+    excess = (win - b).clip(lower=0)
+    cum = excess.cumsum() / excess.sum()
+    t0 = s.index[start_i]
+    def at(level):
+        return round(float(((cum[cum >= level].index[0] - t0).total_seconds() / 60) + 5), 0)
+    peak10 = int(s.iloc[start_i:end_i].rolling(2).sum().max())
+    total = float(excess.sum())
+    return {
+        "급증_시작": t0.strftime("%H:%M"), "급증_끝": s.index[end_i].strftime("%H:%M"),
+        "50%_분": at(0.5), "90%_분": at(0.9), "10분_최대_출차": peak10,
+        "바탕_5분": round(b, 1), "초과_출차_대": int(round(total)), "비고": "",
+    }, total
+
+
 def surges(exits_csv: Path, ppc: float, coverage_csv: Path = COVERAGE) -> pd.DataFrame:
     e = pd.read_csv(exits_csv, parse_dates=["분"])
     per_min = e.groupby("분")["출차"].sum()
@@ -45,49 +86,12 @@ def surges(exits_csv: Path, ppc: float, coverage_csv: Path = COVERAGE) -> pd.Dat
             note = "부분 기록·판정 보류" if window.sum() else "출차 자료 미확인·판정 보류"
             rows.append({"날짜": d["날짜"], "요일": d["요일"], "비고": note})
             continue
-        s = window.resample("5min").sum()
-        s = s.reindex(pd.date_range(day + pd.Timedelta(hours=19), day + pd.Timedelta(hours=26), freq="5min", inclusive="left"), fill_value=0)
-        if s.sum() == 0:
-            rows.append({"날짜": d["날짜"], "요일": d["요일"], "비고": "출차 자료 없음"})
-            continue
-        b = float(s[: day + pd.Timedelta(hours=23)].quantile(0.2))
-        # 가장 큰 급증: 19:30 이후 30분 합이 가장 큰 곳을 찾고, 앞뒤로 바탕 수준까지 넓힘
-        roll30 = s.rolling(6).sum()
-        roll30 = roll30[roll30.index >= day + pd.Timedelta(hours=20)]  # 6칸 합의 끝이 20:00 이후 = 19:30 이후 구간
-        if roll30.empty or roll30.max() < max(6 * b * 3, 120):
-            rows.append({"날짜": d["날짜"], "요일": d["요일"], "비고": "급증 없음"})
-            continue
-        peak_i = s.index.get_loc(roll30.idxmax())
-        hi = max(2.5 * b, 8.0)
-        start_i = peak_i - 5
-        while start_i > 0 and s.iloc[start_i - 1] > hi:
-            start_i -= 1
-        end_i = peak_i
-        while end_i < len(s) - 1 and s.iloc[end_i + 1] > hi:
-            end_i += 1
-        end_i += 1
-        if start_i == 0:
-            # 19:00 창 시작부터 이미 늘어나 있음 → 급증이 언제 시작됐는지 알 수 없음 (정의석 표의 '급증 시작 미확인'과 같은 판정)
-            rows.append({"날짜": d["날짜"], "요일": d["요일"], "비고": "급증 시작 미확인"})
-            continue
-        if end_i == len(s):
-            rows.append({"날짜": d["날짜"], "요일": d["요일"], "비고": "급증 끝 미확인"})
-            continue
-        win = s.iloc[start_i:end_i]
-        excess = (win - b).clip(lower=0)
-        cum = excess.cumsum() / excess.sum()
-        t0 = s.index[start_i]
-        def at(level):
-            return round(float(((cum[cum >= level].index[0] - t0).total_seconds() / 60) + 5), 0)
-        peak10 = int(s.iloc[start_i:end_i].rolling(2).sum().max())
-        rows.append({
-            "날짜": d["날짜"], "요일": d["요일"], "최대관람객수": int(d["최대관람객수"]),
-            "마지막공연시간대": int(d["마지막공연시간대"]), "공연명": str(d["공연명"])[:40],
-            "급증_시작": t0.strftime("%H:%M"), "급증_끝": s.index[end_i].strftime("%H:%M"),
-            "50%_분": at(0.5), "90%_분": at(0.9), "10분_최대_출차": peak10,
-            "바탕_5분": round(b, 1), "초과_출차_대": int(round(excess.sum())),
-            "차량비율": round(excess.sum() * ppc / d["최대관람객수"], 3), "비고": "",
-        })
+        profile, excess = surge_profile(day, window)
+        row = {"날짜": d["날짜"], "요일": d["요일"], **profile}
+        if not profile["비고"]:
+            row.update({"최대관람객수": int(d["최대관람객수"]), "마지막공연시간대": int(d["마지막공연시간대"]),
+                        "공연명": str(d["공연명"])[:40], "차량비율": round(excess * ppc / d["최대관람객수"], 3)})
+        rows.append(row)
     columns = ["날짜", "요일", "최대관람객수", "마지막공연시간대", "공연명", "급증_시작", "급증_끝",
                "50%_분", "90%_분", "10분_최대_출차", "바탕_5분", "초과_출차_대", "차량비율", "비고"]
     return pd.DataFrame(rows, columns=columns)

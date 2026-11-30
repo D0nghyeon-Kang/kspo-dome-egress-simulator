@@ -2,11 +2,12 @@
 // 실행: node web/egress.test.mjs   (먼저 파이썬 결과를 만듭니다: python3 web/py_reference.py)
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { outsideFlow } from "./outside.js";
+import { outsideFlow, peakRanges, peakBand } from "./outside.js";
+import { comparePlans, readShow, planMetrics } from "./venue-plan.js";
 import { parseCSV, readSeats, readLinks, mergeParams, simulate, summarize, departureWeights, showLayout } from "./egress.js";
 import { fiveMinuteExits } from "./departure-view.js";
 import { CELL, makeSpace, makeCrowd } from "./space.js";
-import { FLOW_SCALE, PX_PER_M, LEVEL, flowPaths, flowStyle, sourceRates, sectionBearing, makeFlowParticles, jamSpots, jamRadius, JAM_MIN } from "./flow.js";
+import { FLOW_SCALE, PX_PER_M, LEVEL, flowPaths, flowStyle, sourceRates, sectionBearing, sectionSpan, floorLayout, passagePaths, makeFlowParticles, jamSpots, jamRadius, JAM_MIN } from "./flow.js";
 
 const refAll = JSON.parse(readFileSync(new URL("./py_reference.json", import.meta.url), "utf8"));
 let failed = 0;
@@ -37,6 +38,9 @@ for (const [name, scenario] of Object.entries(params.scenarios)) {
     failed++;
     console.log(`✗ ${name} 외부 문별 인원 다름\n  JS ${jd}\n  PY ${pd}`);
   }
+  assert.equal(js.대기열_지속_초, py.대기열_지속_초);
+  assert.equal(js.최대_대기_초, py.최대_대기_초);
+  assert.ok(Math.abs(js.최대_대기_인원 - py.최대_대기_인원) <= 1);
   const jt = js["병목_상위5"][0];
   const pt = py["병목_상위5"][0];
   if (jt?.최대_대기_초 !== pt?.최대_대기_초) {
@@ -48,6 +52,16 @@ for (const [name, scenario] of Object.entries(params.scenarios)) {
 }
 const single = { zones: { Z: 1 }, links: [{ a: "Z", b: "OUT", length_m: 1, width_m: 2.35, kind: "문" }] };
 const params = mergeParams({});
+{
+  const net = {zones: {Z: 120}, links: [{a: "Z", b: "OUT", length_m: 1, width_m: 100, kind: "문"}]};
+  const sc = {premove_min: [1, 2], 구역_출발_지연_분: {Z: 1.5}};
+  const exits = (mode, follow) => simulate(net, params, {...sc, 시차_방식: mode, 시차_안내_준수율: follow}).doorOutByStep.Z;
+  assert.equal(exits("안내방송", 1)[19], 70);
+  assert.equal(exits("안내방송", .5)[19], 40);
+  assert.equal(exits("안내방송", 0)[13], 10);
+  assert.equal(exits("개별지연", 1)[31], 10);
+  assert.equal(exits("안내방송", .5).reduce((a, b) => a + b, 0), 120);
+}
 assert.deepEqual(simulate(single, params, { 동시_출발: true }).maxQueue, {});
 assert.throws(() => simulate(single, params, { 관객_수: 0 }), /1명 이상의 정수/);
 assert.equal(simulate(single, params, { 관객_수: 8041 }).total, 8041);
@@ -77,6 +91,30 @@ assert.equal(parking.arrival.last, 1);
 assert.equal(parking.vehicles.total, 5);
 assert.equal(parking.vehicles.last, 5);
 assert.equal(parking.vehicles.peak, 1);
+assert.deepEqual(parking.vehicles60.series, [...Array(60).fill(0), ...parking.vehicles.series]);
+assert.equal(parking.vehicles60.total, parking.vehicles.total);
+assert.deepEqual(parking.vehicles60.peakRanges, [[60, 65]]);
+assert.equal(peakBand({ peakRanges: peakRanges([2, 2 - 1e-8, 1, 2, 0], 5) }), "0~10분, 15~20분");
+assert.equal(peakBand({ peakRanges: peakRanges([0, 0], 5) }), "—");
+
+// 서로 다른 문을 고르는 두 집단과, 아직 목적지를 고르지 않은 4명을 함께 확인한다.
+const fork = { zones: { Z: 100 }, links: [flat("Z", "A"), flat("Z", "B"),
+  flat("A", "OUT", 2.35, "문"), flat("B", "OUT", 2.35, "문")] };
+const routes = [{ 이름: "역", 비율: 60, 문밖_m: { A: 0, B: 100 } }, { 이름: "주차장", 비율: 40, 문밖_m: { A: 100, B: 0 } }];
+const taggedRun = simulate(fork, params, { 동시_출발: true, 정체_모델: { 목적지: routes } });
+const outside = [{ id: "역", 비율: 75, 도보_분_게이트: { a: 0, b: 10 } },
+  { id: "주차장", 비율: 25, 도보_분_게이트: { a: 10, b: 0 } }];
+const sum = (a) => a.reduce((acc, x) => acc + x, 0);
+assert.deepEqual(Object.keys(taggedRun.doorOutByDestination.역), ["A"]);
+assert.deepEqual(Object.keys(taggedRun.doorOutByDestination.주차장), ["B"]);
+near(sum(taggedRun.doorOutByDestination.역.A), 60);
+near(sum(taggedRun.doorOutByDestination.주차장.B), 40);
+const mixed = { dt: 5, doorOutByStep: { A: [64], B: [40] },
+  doorOutByDestination: { 역: { A: [60] }, 주차장: { B: [40] } } };
+const [rail, car] = outsideFlow(mixed, outside, 5, { A: "a", B: "b" }).rows;
+assert.deepEqual(rail.arrival.series.slice(0, 3), [63, 0, 0]);
+assert.deepEqual(car.arrival.series.slice(0, 3), [40, 0, 1]);
+near(rail.arrival.total + car.arrival.total, 104);
 assert.deepEqual(departureWeights(4, "centered"), [.5, 1.5, 1.5, .5]);
 assert.deepEqual(departureWeights(1, "centered"), [1]);
 assert.throws(() => departureWeights(3, "missing"), /출발 분포/);
@@ -94,11 +132,42 @@ assert.equal(sectionBearing("S08"), 0);
 assert.equal(sectionBearing("S19"), 180);
 assert.equal(sectionBearing("S33") + sectionBearing("S34"), 0);
 assert.equal(sectionBearing("ACC"), null);
+// 2층 객석은 네 덩어리(북·동·남·서)이고 그 사이 모서리는 비어 있음: 구역이 모서리 통로(방위 48~57도 등)에 걸치지 않음
+assert.ok(sectionSpan("S11").a1 < 48.5 && sectionSpan("S12").a0 > 57.5 && sectionSpan("S15").a1 < 111.5 && sectionSpan("S16").a0 > 128);
+// 3층 구역(S23~)은 고리 모양: 평면도에 겹쳐 그리는 범위가 흐름 계산의 3층 객석(반지름 380~470) 안에 있음
+for (const k of [23, 30, 41, 52]) { const span = sectionSpan(`S${k}`); assert.ok(span.upper && span.r0 >= 380 && span.r1 <= 470 && span.a1 - span.a0 > 9 && span.a1 - span.a0 < 12); }
+assert.ok(sectionSpan("S22").a1 < 232.5 && sectionSpan("S01").a0 > 249.5 && sectionSpan("S04").a1 < 302 && sectionSpan("S05").a0 > -49);
 assert.deepEqual(FLOW_SCALE.map(stop => stop.value), [0,10,20,30,40,50]);
 const dir = new URL("./data/real/", import.meta.url);
 const raw = (name) => readFileSync(new URL(name,dir),"utf8");
 const royNet = {zones:readSeats(parseCSV(raw("seats.csv"))),links:readLinks(parseCSV(raw("links.csv")))};
 const royParams = mergeParams(JSON.parse(raw("params.json")));
+const example = JSON.parse(readFileSync(new URL("./data/공연입력_예시.json", import.meta.url), "utf8"));
+const capacities = new Map();
+for (const [zone, n] of Object.entries(royNet.zones)) {
+  const section = zone.split("-")[1];
+  capacities.set(section, (capacities.get(section) ?? 0) + n);
+}
+const layout = readShow(example, capacities);
+const cueLayout = readShow({...example, 시차_분: {"Z2-": 1.5}, 시차_방식: "안내방송", 계산간격_초: 1}, capacities);
+assert.deepEqual([cueLayout.mode, cueLayout.step, cueLayout.delay["Z2-"]], ["안내방송", 1, 1.5]);
+for (const bad of [{시차_분: {"Z2-": .25}}, {시차_방식: "오기"}, {계산간격_초: 0}]) {
+  assert.throws(() => readShow({...example, ...bad}, capacities));
+}
+const custom = {구역_인원:layout.sold, 제외_구역:layout.excluded, 플로어:layout.blocks,
+  관객_수:example.예상관객_명, 닫는_문:royParams.scenarios.S0.닫는_문, premove_min:layout.span};
+assert.throws(() => readShow({...example, 예상관객_명: 1e6}, capacities));
+const paired = comparePlans(royNet, royParams, custom, layout.delay);
+assert.equal(paired.baselineCurves.length, 2);
+for (const curve of paired.baselineCurves) near(sum(curve.bins), example.예상관객_명);
+for (const [index, r] of paired.rows.entries()) {
+  const py = refAll.paired_show[index];
+  assert.equal(r.profile, py.출발분포);
+  assert.equal(r.follow, py.준수율);
+  for (const [js, korean] of [["before", "기본"], ["after", "시차"], ["delta", "차이"]]) {
+    assert.deepEqual(r[js], planMetrics.map(k => py[korean][k]));
+  }
+}
 const checked = JSON.parse(readFileSync(new URL("./data/departure_profiles.json",import.meta.url),"utf8"));
 for (const [column, profile] of [[2,"uniform"],[3,"centered"]]) {
   const res = simulate(royNet, royParams, {...royParams.scenarios.R1120, premove_profile:profile});
@@ -228,18 +297,77 @@ for (const [column, profile] of [[2,"uniform"],[3,"centered"]]) {
     for (let i = 0; i < 6000 && crowd.count; i++) crowd.step([], .05);
     assert.equal(crowd.count, 0);
   }
+  // 평면도 격자를 쓰면 그림에 그려진 구조를 따른다
+  const planMask = JSON.parse(readFileSync(new URL("./data/plan_mask.json", import.meta.url), "utf8"));
+  {
+    const layout = floorLayout(plan, sc["플로어"], sc["플로어_무대"]);
+    const about = (x, y, tolerance) => assert.ok(Math.abs(x - y) <= tolerance, `${x} ≠ ${y} (±${tolerance})`);
+    const passages = passagePaths(plan, royParams.floor_passages);
+    const space = makeSpace(plan, nodes, { closed: new Set(sc["닫는_문"]), floorExits: sc["플로어_출구"], mask: planMask, layout, passages });
+    // 플로어 통로는 계산 모델이 거리를 재는 길과 같은 자료: 입구는 플로어 가장자리의 모서리 통로(객석 덩어리 사이), 끝은 계단실이고 길이가 모델 값과 같음
+    for (const [id, pts] of Object.entries(passages)) {
+      const mouth = (Math.atan2(pts[0][0] - plan.center[0], -(pts[0][1] - plan.center[1])) * 180 / Math.PI + 360) % 360;
+      assert.ok([[48, 57.5], [111.5, 129], [232, 249.5], [301.5, 311.5]].some(([a0, a1]) => mouth > a0 && mouth < a1), `${id} 입구 방위 ${mouth.toFixed(1)}`);
+      const end = pts.at(-1), core = nodes[id], a = (core.deg * Math.PI) / 180;
+      assert.ok(Math.hypot(end[0] - plan.center[0] - core.r * Math.sin(a), end[1] - plan.center[1] + core.r * Math.cos(a)) < 12, `${id} 끝이 계단실`);
+      const length = pts.slice(1).reduce((sum, p, k) => sum + Math.hypot(p[0] - pts[k][0], p[1] - pts[k][1]), 0) / PX_PER_M;
+      about(length, royParams.floor_passages[id]["길이_m"], .3);
+      about(royParams.floor_exits[id][0], royParams.floor_passages[id]["길"][0][0], .06);
+    }
+    // 계단은 통로 끝에서 시작해 계단실에서 끝남: 통로 안(플로어 높이)은 0, 계단실은 1
+    about(space.climbAt(...passages["FX-069"][1]), 0, .05); about(space.climbAt(...passages["FX-069"].at(-1)), 1, .05);
+    const { W, N, walk, slow, dist } = space;
+    const cellOf = (r, deg) => { const a = (deg * Math.PI) / 180; return Math.floor((plan.center[1] - r * Math.cos(a)) / CELL) * W + Math.floor((plan.center[0] + r * Math.sin(a)) / CELL); };
+    // 동쪽 객석 덩어리(방위 57~111도): 2층에서는 좌석이라 느린 곳, 1층에서는 벽. 예전처럼 계단실 방위(69도)로 객석을 뚫고 나가는 길이 없음
+    assert.equal(walk[N + cellOf(300, 84)], 1); assert.equal(slow[N + cellOf(300, 84)], 3);
+    assert.equal(walk[cellOf(300, 69)], 0); assert.equal(walk[cellOf(300, 84)], 0);
+    // 객석 사이 세로 통로(방위 90.75도)와 객석 뒤 가로 통로는 빠른 길
+    assert.equal(walk[N + cellOf(330, 90.75)], 1); assert.equal(slow[N + cellOf(330, 90.75)], 1);
+    assert.equal(walk[N + cellOf(367, 80)], 1); assert.equal(slow[N + cellOf(367, 80)], 1);
+    // 북동 모서리(방위 48~57도)는 객석이 없는 통로: 1층은 플로어에서 이어지고, 2층 객석은 아님
+    assert.equal(walk[cellOf(300, 52.5)], 1); assert.equal(walk[N + cellOf(300, 52.5)], 0);
+    // 객석 뒤 방들(반지름 372~462)은 벽이고 관중석 출입구 자리(방위 0도)만 뚫려 있음. 그 바깥이 복도
+    assert.equal(walk[N + cellOf(420, 12)], 0); assert.equal(walk[N + cellOf(420, 0)], 1); assert.equal(walk[N + cellOf(480, 12)], 1);
+    // 무대와 돌출 무대는 벽, 플로어 블록 안은 느린 곳, 블록 사이는 빠른 길
+    const { stage, blocks } = layout, at = (x, y) => Math.floor(y / CELL) * W + Math.floor(x / CELL);
+    assert.equal(walk[at(plan.center[0], plan.center[1])], 0, "돌출 무대");
+    if (walk[at(stage.x + stage.w / 2, stage.y + 12)] !== undefined) assert.equal(walk[at(stage.x + stage.w / 2, stage.y + 12)], 0, "무대");
+    const f2 = blocks.find((b) => b.id === "F2");
+    assert.equal(slow[at(f2.x + f2.w / 2, f2.y + f2.h / 3)], 3); assert.equal(walk[at(f2.x + f2.w / 2, f2.y + f2.h / 3)], 1);
+    // 어느 층에서든 밖까지 갈 수 있음
+    const far = [dist[at(f2.x + f2.w / 2, f2.y + f2.h / 3)], dist[N + cellOf(300, 84)], dist[2 * N + cellOf(440, 6)]];
+    assert.ok(far.every(Number.isFinite), String(far));
+  }
   // 사람 입자는 계산 모델의 경로를 따른다: 문별로 나간 입자 비율이 모델의 문별 인원 비율과 같고, 길을 잃는 입자가 없다.
   // 1층 문을 모두 닫은 경우(로이킴 배치 그대로), 1-2·1-3문을 연 경우(2·3층 관객 일부가 계단실로 1층에 내려감),
   // 구역별 출구 배정(S4: 배정된 구역은 가까운 게이트가 아니라 배정 게이트로 감)을 모두 본다
-  for (const scenario of [sc, { ...sc, 닫는_문: ["E-10", "E-11", "E-12"] }, royParams.scenarios.S4]) {
+  // 정체 모델(J1120)은 목적지에 따라 문을 고르므로 입자도 그 갈래의 길을 따라야 함
+  for (const scenario of [sc, { ...sc, 닫는_문: ["E-10", "E-11", "E-12"] }, royParams.scenarios.S4, royParams.scenarios.J1120]) {
     const shut = scenario["닫는_문"], run = simulate(royNet, royParams, scenario);
     const runKeys = Object.keys(run.linkPassByStep);
     const total = (series) => Object.values(series).reduce((sum, v) => sum + v, 0);
-    const sources = [...sourceRates(flowPaths(plan, { nodes, floor: scenario["플로어"] ?? {} }, runKeys), Object.fromEntries(runKeys.map((k) => [k, total(run.linkPassByStep[k])]))).values()];
+    const sources = [...sourceRates(flowPaths(plan, { nodes, floor: scenario["플로어"] ?? {}, passages: passagePaths(plan, royParams.floor_passages) }, runKeys), Object.fromEntries(runKeys.map((k) => [k, total(run.linkPassByStep[k])]))).values()];
     assert.ok(sources.every((s) => s.outs.length), "출발 구역마다 처음 가는 점이 있어야 함");
-    const space = makeSpace(plan, nodes, { closed: new Set(shut), floorExits: scenario["플로어_출구"] ?? null });
-    const crowd = makeCrowd(space, 6000, run.routes, { routesBy: run.routesBy, zoneGate: run.zoneGate });
-    for (let i = 0; i < 700; i++) crowd.step(sources, .05);
+    // 화면과 같은 공간: 평면도 그림에서 읽은 객석·통로 격자와 플로어 구조물(무대·블록)을 벽과 길로 씀
+    const space = makeSpace(plan, nodes, { closed: new Set(shut), floorExits: scenario["플로어_출구"] ?? null, mask: planMask, layout: floorLayout(plan, scenario["플로어"], scenario["플로어_무대"]), passages: passagePaths(plan, royParams.floor_passages) });
+    const crowd = makeCrowd(space, 6000, run.routes, { routesBy: run.routesBy, zoneGate: run.zoneGate, destShare: run.destShare });
+    const lowShut = Object.keys(plan.levels).every((door) => shut.includes(door));
+    for (let i = 0; i < 700; i++) {
+      crowd.step(sources, .05);
+      if (i % 25 === 0) for (let k = 0; k < crowd.count; k++) {
+        assert.equal(space.walk[crowd.cell(k)], 1, "벽이나 구조물 안에 들어간 입자");
+        // 1층 문이 모두 닫힌 조건: 1층에 있는 입자는 플로어·모서리 통로 아니면 계단실로 가는 길 위에만 있음(1층 복도를 돌지 않고 자기 계단실에서 2층으로 올라감)
+        if (lowShut && crowd.level[k] === 0 && Math.hypot(crowd.x[k] - plan.center[0], crowd.y[k] - plan.center[1]) > 372) {
+          assert.ok(crowd.rising(k) && space.climbAt(crowd.x[k], crowd.y[k]) >= 0, "1층 복도를 돌아다니는 입자");
+        }
+        // 객석 관객은 문 반대쪽 출입구로 갔다가 되돌아오지 않음. 로이킴 배치(16구역부터 안 팖)에서 객석 양 끝 바깥의 출입구(방위 118·242도)는
+        // 열린 2층 문 어디에서도 멀어지는 쪽이라, 끝 구역(15·1구역) 관객도 그 앞(방위 113~123·237~247도)까지 가지 않고 문 쪽 출입구로 감
+        if (lowShut && scenario["제외_구역"]?.includes("S16") && crowd.level[k] === 1) {
+          const dx = crowd.x[k] - plan.center[0], dy = crowd.y[k] - plan.center[1], deg = ((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360;
+          assert.ok(Math.hypot(dx, dy) > 400 || !((deg > 113 && deg < 123) || (deg > 237 && deg < 247)), `문 반대쪽 출입구로 가는 입자 (방위 ${deg.toFixed(0)}도)`);
+        }
+      }
+    }
     for (let i = 0; i < 8000 && crowd.count; i++) crowd.step([], .05);
     const out = Object.values(crowd.outBy).reduce((sum, n) => sum + n, 0);
     assert.ok(crowd.made > 4000, `입자 ${crowd.made}개`);
