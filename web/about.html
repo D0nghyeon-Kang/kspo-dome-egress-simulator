@@ -223,15 +223,16 @@
     <div class="inner two">
       <div>
         <h2>실제 공연에서 직접 모은 인구로 맞춰 봤습니다</h2>
-        <p class="lead">서울시 실시간 인구는 과거 기록이 남지 않아, 로이킴 공연 날 5분마다 직접 모았습니다. 관객은 한꺼번에 일어나지 않고 공원에 머물다 흩어졌습니다.</p>
-        <div class="figs" style="grid-template-columns:1fr">
-          <div class="fig"><b>20.3 → 2.9<small>분</small></b><span>출발 시간을 실측에 맞춘 뒤 오차 (50%·90% 시점)</span></div>
+        <p class="lead">서울시 실시간 인구는 과거 기록이 남지 않아, 로이킴·조용필 공연 6회에 5분마다 직접 모았습니다. 로이킴으로 관객이 자리에서 일어나는 시간을 맞추고, 조용필은 그 값을 공연 전에 고정해 두고 확인했습니다.</p>
+        <div class="figs" style="grid-template-columns:1.35fr 1fr">
+          <div class="fig"><b style="white-space:nowrap;font-size:clamp(30px,3.4vw,48px)">20.3 → 2.9<small>분</small></b><span>로이킴: 출발 시간을 실측에 맞춘 뒤 오차 (50%·90% 시점)</span></div>
+          <div class="fig"><b style="font-size:clamp(30px,3.4vw,48px)">2<small> / 3회</small></b><span>조용필: 미리 고정한 보정이 기본 가정보다 실측에 가까웠던 회차 (11/29는 기본 가정이 가까움)</span></div>
         </div>
       </div>
-      <figure><img src="img/about/truth.webp" alt="로이킴 공연 종료 후 공원 인구 감소 실측과 계산 곡선 비교" width="1293" height="641" loading="lazy"><figcaption>점: 실측(11/21·22), 선: 계산. 조용필 공연(11/27~29) 결과를 더할 예정입니다.</figcaption></figure>
+      <figure><img src="img/about/truth.webp" alt="로이킴 공연 종료 후 공원 인구 감소 실측과 계산 곡선 비교" width="1293" height="641" loading="lazy"><figcaption>점: 실측(11/21·22), 선: 계산. 조용필 3회 비교는 시뮬레이터의 실측 비교에서 볼 수 있습니다.</figcaption></figure>
     </div>
     <div class="inner check">
-      <div><b>공원 인구</b><span>90% 빠지는 데 40.8·43.3분, 보정 계산 40.7분</span></div>
+      <div><b>공원 인구(로이킴)</b><span>90% 빠지는 데 40.8·43.3분, 보정 계산 40.7분</span></div>
       <div><b>2025년 출차 309만 건</b><span>공연 후 급증 71일, 주차장 출구 분당 약 26대</span></div>
       <div><b>지하철 승차</b><span>역이 가장 붐비는 시간대를 계산도 같게 예측</span></div>
     </div>
@@ -244,7 +245,7 @@
       <div class="go">
         <a class="main" href="index.html">시뮬레이터 열기</a>
         <a href="my.html">관객 화면 보기</a>
-        <a id="video-link" href="#" hidden>시연 영상 (1분)</a>
+        <a id="video-link" href="video/demo.mp4">시연 영상 (1분)</a>
         <a href="https://github.com/D0nghyeon-Kang/kspo-dome-egress-simulator">소스 코드와 데이터</a>
       </div>
       <p class="meta">계획용 추정치입니다. 문 폭은 기관 회신(2026-11-23)에 따라 추정값을 쓰고, 결과는 범위로 함께 보여 줍니다.</p>

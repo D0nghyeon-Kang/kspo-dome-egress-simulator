@@ -132,7 +132,7 @@ add(h2("1-3. 활용사례 서비스 확인 방법"));
 add(table([2300, W - 2300], [
   ["구분", "주소·방법"],
   ["웹 서비스", [[t("https://d0nghyeon-kang.github.io/kspo-dome-egress-simulator/")], "PC·휴대폰 브라우저에서 바로 실행(설치·회원가입 없음). 프로젝트 소개 슬라이드(about.html), 관객 화면(my.html) 포함"]],
-  ["시연 영상(1분)", [[todo("(영상 링크·QR 코드 기입)")], "공연 조건 입력 → 3D 재생 → 시나리오 비교 → 보고서 출력 순서"]],
+  ["시연 영상(55초)", [new Paragraph({ spacing: { after: 0 }, children: [new ImageRun({ type: "png", data: fs.readFileSync(IMG + "qr_video.png"), transformation: { width: 64, height: 64 } }), t("  https://d0nghyeon-kang.github.io/kspo-dome-egress-simulator/video/demo.mp4", { size: 19 })] }), "결론 문장 → 평면도 재생 → 안내 인력 → 시나리오 비교 → 관객 화면 → 실측 검증 → 보고서 순서"]],
   ["소스 코드", [[t("https://github.com/D0nghyeon-Kang/kspo-dome-egress-simulator")], "계산 모델(Python·JavaScript), 실시간 인구 수집기, 검증 코드와 데이터"]],
 ], { firstCol: true }));
 

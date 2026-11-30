@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<link rel="stylesheet" href="vendor/pretendard/pretendardvariable-dynamic-subset.css">
+<style>
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: #f2f4f6; }
+body { font-family: "Pretendard Variable", sans-serif; color: #191f28; letter-spacing: -0.03em; }
+.L { position: absolute; inset: 0; opacity: 0; }
+.c { position: absolute; left: 0; right: 0; text-align: center; }
+.t1 { font-size: 88px; font-weight: 700; line-height: 1.2; }
+.t2 { font-size: 64px; font-weight: 700; line-height: 1.25; }
+.t3 { font-size: 40px; font-weight: 600; color: #4e5968; }
+.red { color: #e42939; } .blue { color: #1b64da; }
+.card { position: absolute; background: #fff; border-radius: 32px; box-shadow: 0 24px 60px rgba(25,31,40,.12); overflow: hidden; }
+.card img { display: block; width: 100%; }
+.logo { position: absolute; right: 48px; bottom: 36px; font-size: 22px; font-weight: 600; color: #8b95a1; letter-spacing: -0.02em; }
+/* 장면1: 갈라지는 문장 */
+.split { position: absolute; top: 0; height: 1080px; display: flex; align-items: center; font-size: 84px; font-weight: 700; }
+.reel { position: absolute; left: 50%; width: 300px; margin-left: -150px; top: 0; height: 1080px; overflow: hidden; }
+.reel div { position: absolute; left: 0; right: 0; text-align: center; font-size: 84px; font-weight: 700; color: #1b64da; }
+.phone { position: absolute; width: 380px; height: 822px; border-radius: 56px; background: #191f28; padding: 14px; box-shadow: 0 30px 70px rgba(25,31,40,.22); }
+.phone img { width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: 44px; display: block; }
+.side { position: absolute; top: 470px; font-size: 60px; font-weight: 700; }
+.num { font-variant-numeric: tabular-nums; }
+</style></head><body>
+
+<!-- 1 -->
+<div class="L" id="s1">
+  <div class="c t1" id="s1a" style="top:470px">공연이 끝나고 15분,</div>
+  <div class="split" id="s1l" style="right:calc(50% + 160px)">1만 4천 명이</div>
+  <div class="split" id="s1r" style="left:calc(50% + 160px)">문 9곳으로</div>
+  <div class="reel" id="reel"></div>
+</div>
+<!-- 2 -->
+<div class="L" id="s2">
+  <div class="c t2" style="top:70px">어느 문이 <span class="red">막힐까?</span></div>
+  <div class="card" id="s2card" style="left:260px;top:200px;width:1400px;height:855px"></div>
+</div>
+<!-- 3 -->
+<div class="L" id="s3">
+  <div class="c t3" style="top:250px">가장 오래 기다리는 곳</div>
+  <div class="c t1" style="top:320px"><span class="red">동쪽 2-3문</span> · <span class="num" id="wait">1분 35초</span></div>
+  <div class="card" id="s3card" style="left:210px;top:560px;width:1500px"><img src="headline.png"></div>
+</div>
+<!-- 4 -->
+<div class="L" id="s4">
+  <div class="c t2" style="top:200px">공연 당일 <span class="blue">할 일</span>까지 바로</div>
+  <div class="c t3" style="top:300px">줄이 생기는 곳·시간대 → 안내 인력 배치표</div>
+  <div class="card" id="s4card" style="left:260px;top:430px;width:1400px"><img src="actions.png"></div>
+</div>
+<!-- 5 -->
+<div class="L" id="s5">
+  <div id="s5a">
+    <div class="c t3" style="top:360px">서쪽 게이트 하나를 닫으면</div>
+    <div class="c t1" style="top:440px">가장 긴 대기 <span class="red num">3분 18초</span></div>
+  </div>
+  <div id="s5b">
+    <div class="c t3" style="top:360px">구역 7곳의 출구만 바꾸면</div>
+    <div class="c t1" style="top:440px">가장 긴 줄 <span class="num" style="color:#8b95a1">456명</span> → <span class="blue num" id="cnt">456명</span></div>
+  </div>
+</div>
+<!-- 6 -->
+<div class="L" id="s6">
+  <div class="side" id="s6l" style="right:calc(50% + 450px)">내 구역만 고르면</div>
+  <div class="phone" id="ph1" style="left:calc(50% - 400px);top:130px"><img src="my_Z2-S19.jpg"></div>
+  <div class="phone" id="ph2" style="left:calc(50% + 20px);top:130px"><img src="my_Z3-S30.jpg"></div>
+  <div class="side" id="s6r" style="left:calc(50% + 450px)"><span class="blue">나갈 출구</span></div>
+</div>
+<!-- 7 -->
+<div class="L" id="s7">
+  <div class="c t2" style="top:90px">실제 공연 <span class="blue">6회</span>로 확인했습니다</div>
+  <div class="c t3" style="top:190px">공연이 끝난 뒤 올림픽공원 인구를 5분마다 직접 모아 계산과 비교</div>
+  <div class="card" id="s7card" style="left:210px;top:300px;width:1500px"><img src="truth_cyp.png"></div>
+</div>
+<!-- 8 -->
+<div class="L" id="s8">
+  <div class="side" style="left:200px;top:400px;font-size:72px">A4 한 장<br>보고서로</div>
+  <div class="c t3" style="left:200px;right:auto;top:600px;text-align:left">재해대처계획에 그대로 첨부</div>
+  <div class="card" id="r1" style="left:1060px;top:90px;width:640px"><img src="report.png"></div>
+  <div class="card" id="r2" style="left:1060px;top:90px;width:640px"><img src="report.png"></div>
+</div>
+<!-- 9 -->
+<div class="L" id="s9">
+  <div class="c t3" style="top:330px">2026 한국체육산업개발 공공데이터 활용 경진대회</div>
+  <div class="c t1" style="top:400px">KSPO DOME<br>공연 퇴장 안전 시뮬레이터</div>
+  <div class="c" style="top:660px;font-size:36px;font-weight:600;color:#1b64da">d0nghyeon-kang.github.io/kspo-dome-egress-simulator</div>
+  <div class="c" style="top:730px;font-size:28px;color:#4e5968">강동현 · 정의석 · 이승원</div>
+</div>
+<div class="logo" id="logo">KSPO DOME 퇴장 시뮬레이터</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = (x) => { x = clamp(x); return 1 - Math.pow(1 - x, 3); };
+const inout = (x) => { x = clamp(x); return x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3) / 2; };
+// 장면 [시작, 끝]
+const S = { s1: [0, 5], s2: [5, 12], s3: [12, 17], s4: [17, 23], s5: [23, 30], s6: [30, 36], s7: [36, 43], s8: [43, 48], s9: [48, 55] };
+const F = 0.45; // 장면 사이 겹침(초)
+function vis(id, t) { const [a, b] = S[id]; const o = Math.min(ease((t - a) / F), 1 - ease((t - (b - F)) / F)); return a === 0 ? Math.min(1, 1 - ease((t - (b - F)) / F)) : o; }
+function rise(t, a, d = 0.7, px = 40) { const k = ease((t - a) / d); return { o: k, y: (1 - k) * px }; }
+const gates = ["E-1","E-2","E-3","E-4","E-5","E-6","E-7","E-8","E-9","E-1","E-2","E-3"];
+$("reel").innerHTML = gates.map((g, i) => `<div style="top:${470 + i * 110}px">${g}</div>`).join("");
+const reelDivs = [...$("reel").children];
+const N = 36;
+$("s2card").innerHTML = Array.from({ length: N }, (_, i) => `<img src="plan/${String(i).padStart(3, "0")}.jpg" style="width:1400px;position:absolute;left:0;top:0;visibility:${i ? "hidden" : "visible"}">`).join("");
+const planImgs = [...$("s2card").children]; let shown = 0;
+function render(t) {
+  for (const id of Object.keys(S)) { const el = $(id); const v = id === "s1" ? (t < S.s1[1] ? 1 - ease((t - (S.s1[1] - F)) / F) : 0) : vis(id, t); el.style.opacity = clamp(v); el.style.visibility = v > 0.001 ? "visible" : "hidden"; }
+  // 1
+  { const a = rise(t, 0.2, 0.8); $("s1a").style.opacity = a.o * (1 - ease((t - 1.9) / 0.4)); $("s1a").style.transform = `translateY(${a.y}px)`;
+    const k = ease((t - 2.2) / 0.6); for (const id of ["s1l", "s1r"]) { $(id).style.opacity = k; $(id).style.transform = `translateY(${(1 - k) * 30}px)`; }
+    const sc = Math.max(0, t - 2.2) * 330; reelDivs.forEach((d, i) => { const y = 470 + i * 110 - sc; d.style.top = y + "px"; const dist = Math.abs(y - 470) / 110; d.style.opacity = k * clamp(1 - dist * 0.7); }); }
+  // 2
+  { const r = rise(t, 5.3, 0.8, 60); $("s2card").style.opacity = r.o; $("s2card").style.transform = `translateY(${r.y}px)`;
+    const i = Math.round(clamp((t - 6.0) / 5.2) * (N - 1)); if (i !== shown) { planImgs[shown].style.visibility = "hidden"; planImgs[i].style.visibility = "visible"; shown = i; } }
+  // 3
+  { const r = rise(t, 12.6, 0.8, 60); $("s3card").style.opacity = r.o; $("s3card").style.transform = `translateY(${r.y}px)`; }
+  // 4
+  { const r = rise(t, 17.6, 0.8, 60); $("s4card").style.opacity = r.o; $("s4card").style.transform = `translateY(${r.y}px)`; }
+  // 5
+  { const a = rise(t, 23.2, 0.6); $("s5a").style.opacity = a.o * (1 - ease((t - 26.3) / 0.4)); $("s5a").style.transform = `translateY(${a.y}px)`;
+    const b = rise(t, 26.6, 0.6); $("s5b").style.opacity = b.o; $("s5b").style.transform = `translateY(${b.y}px)`;
+    const n = Math.round(456 - (456 - 191) * inout((t - 27.3) / 1.4)); $("cnt").textContent = n + "명"; }
+  // 6
+  { const l = rise(t, 30.3, 0.7); $("s6l").style.opacity = l.o; $("s6l").style.transform = `translateY(${l.y}px)`;
+    const p1 = rise(t, 30.6, 0.8, 80), p2 = rise(t, 31.0, 0.8, 80); $("ph1").style.opacity = p1.o; $("ph1").style.transform = `translateY(${p1.y}px)`; $("ph2").style.opacity = p2.o; $("ph2").style.transform = `translateY(${p2.y}px)`;
+    const r = rise(t, 31.6, 0.7); $("s6r").style.opacity = r.o; $("s6r").style.transform = `translateY(${r.y}px)`; }
+  // 7
+  { const r = rise(t, 36.6, 0.8, 60); $("s7card").style.opacity = r.o; $("s7card").style.transform = `translateY(${r.y}px)`; }
+  // 8
+  { const a = rise(t, 43.3, 0.8, 80), b = rise(t, 43.9, 0.8, 80);
+    $("r1").style.opacity = a.o; $("r1").style.transform = `translate(${-40 * a.o}px, ${a.y + 30}px) rotate(${-4 * a.o}deg)`;
+    $("r2").style.opacity = b.o; $("r2").style.transform = `translate(${30 * b.o}px, ${b.y}px) rotate(${2 * b.o}deg)`; }
+  $("logo").style.opacity = t < 47.6 ? 1 : 1 - ease((t - 47.6) / 0.4);
+  // 9 끝에 화면 서서히 어둡게 하지 않고 그대로 멈춤
+}
+window.render = render;
+render(0);
+</script>
+</body></html>
