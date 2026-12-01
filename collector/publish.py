@@ -35,7 +35,8 @@ def merge_observations(directory: Path, label: str) -> int:
 
 
 def publish(root: Path, directory: Path, label: str, paths: list[Path]) -> None:
-    """매번 최신 main에서 두 파일과 집계만 커밋한다. 동시 푸시가 앞서면 다시 병합한다."""
+    """매번 최신 반영 브랜치(기본 main, PUBLISH_BRANCH로 바꿈)에서 두 파일과 집계만 커밋한다. 동시 푸시가 앞서면 다시 병합한다."""
+    branch = os.environ.get("PUBLISH_BRANCH") or "main"
     relative_dir = directory.relative_to(root)
     files = [p.relative_to(directory) for p in paths if p.is_file()]
     if not files:
@@ -45,7 +46,7 @@ def publish(root: Path, directory: Path, label: str, paths: list[Path]) -> None:
         return subprocess.run(["git", *args], cwd=cwd, check=check, capture_output=True)
 
     for _ in range(3):
-        git(root, "fetch", "--quiet", "origin", "main")
+        git(root, "fetch", "--quiet", "origin", branch)
         with tempfile.TemporaryDirectory() as tmp:
             tree = Path(tmp) / "snapshot"
             git(root, "worktree", "add", "--quiet", "--detach", str(tree), "FETCH_HEAD")
@@ -59,8 +60,8 @@ def publish(root: Path, directory: Path, label: str, paths: list[Path]) -> None:
                 if git(tree, "diff", "--cached", "--quiet", check=False).returncode == 0:
                     return
                 git(tree, "commit", "--quiet", "-m", f"수집: {label} 관측 저장")
-                if git(tree, "push", "--quiet", "origin", "HEAD:main", check=False).returncode == 0:
+                if git(tree, "push", "--quiet", "origin", f"HEAD:{branch}", check=False).returncode == 0:
                     return
             finally:
                 git(root, "worktree", "remove", "--force", str(tree))
-    raise RuntimeError("최신 main에 수집 원본을 반영하지 못했습니다.")
+    raise RuntimeError(f"최신 {branch}에 수집 원본을 반영하지 못했습니다.")

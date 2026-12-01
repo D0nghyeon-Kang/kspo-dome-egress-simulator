@@ -2,19 +2,7 @@ name: 실시간 인구 수집
 
 # UTC 예약. 앞·뒤 수집이 독립 실행되고, 실제 KST에 맞는 구간을 선택한다.
 on:
-  schedule:
-    - cron: "42 9 27 11 *"   # 11/27 18:42 KST 앞
-    - cron: "17 10 27 11 *"  # 19:17 앞 예비
-    - cron: "12 12 27 11 *"  # 21:12 뒤
-    - cron: "47 12 27 11 *"  # 21:47 뒤 예비
-    - cron: "42 8 28 11 *"   # 11/28 17:42 KST 앞
-    - cron: "17 9 28 11 *"   # 18:17 앞 예비
-    - cron: "12 11 28 11 *"  # 20:12 뒤
-    - cron: "47 11 28 11 *"  # 20:47 뒤 예비
-    - cron: "42 7 29 11 *"   # 11/29 16:42 KST 앞
-    - cron: "17 8 29 11 *"   # 17:17 앞 예비
-    - cron: "12 10 29 11 *"  # 19:12 뒤
-    - cron: "47 10 29 11 *"  # 19:47 뒤 예비
+  # 12월 공연은 심사 기간(12/21까지) main을 그대로 두려고 data-2026-12 브랜치에서 손으로 실행(ref=data-2026-12)
   workflow_dispatch:
     inputs:
       minutes:
@@ -44,6 +32,7 @@ jobs:
           SCHEDULE_CRON: ${{ github.event.schedule }}
           TEST_MINUTES: ${{ inputs.minutes }}
           TZ: Asia/Seoul
+          PUBLISH_BRANCH: ${{ github.ref_name }}
         run: |
           if [ -n "$TEST_MINUTES" ]; then
             python3 collector/collect.py --minutes "$TEST_MINUTES" --label test

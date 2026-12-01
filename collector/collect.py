@@ -182,7 +182,7 @@ def run(key: str, area: str, label: str, until: datetime, interval: int, segment
             print(f"raw_stem={stem.relative_to(ROOT)}", file=outputs)
 
     def checkpoint():
-        if on_actions and os.environ.get("GITHUB_REF") == "refs/heads/main":
+        if on_actions and os.environ.get("GITHUB_REF") == f"refs/heads/{os.environ.get('PUBLISH_BRANCH') or 'main'}":
             try:
                 publish(ROOT, OUT_DIR, label, [csv_path, jsonl_path])
             except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:

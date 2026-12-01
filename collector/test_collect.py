@@ -71,21 +71,21 @@ class WindowTest(unittest.TestCase):
             minutes = (w["end"] - w["start"]) / timedelta(minutes=1)
             self.assertLessEqual(minutes + collect.EARLY_START_MINUTES, collect.MAX_RUN_MINUTES, w["label"])
 
-    def test_november_crons_overlap_and_allow_delay(self):
+    def test_december_runs_by_hand_on_data_branch(self):
+        # 심사 기간에는 main을 건드리지 않으려고 예약 없이 data 브랜치에서 손으로 실행한다.
         workflow = (HERE.parent / ".github/workflows/collect-population.yml").read_text()
-        crons = re.findall(r'cron: "(\d+) (\d+) (\d+) 11 \*"', workflow)
-        self.assertEqual(len(crons), 12)
-        for m, h, d in crons:
-            when = collect.parse_kst(f"2026-11-{d}T{int(h)+9:02d}:{int(m):02d}")
-            expected = "early" if m in ("42", "17") else "late"
-            for delay in (0, 30, 90):
-                with self.subTest(when=when, delay=delay):
-                    selected = collect.pick_window(SCHEDULE, when + timedelta(minutes=delay))
-                    self.assertEqual((selected["label"], selected["segment"]), (f"11{d}_조용필", expected))
-        for event in SCHEDULE["windows"][-3:]:
+        self.assertNotIn("cron:", workflow)
+        self.assertIn("PUBLISH_BRANCH: ${{ github.ref_name }}", workflow)
+        dec = [w for w in SCHEDULE["windows"] if w["label"][:2] in ("12", "01")]
+        self.assertEqual(len(dec), 10)
+        for event in dec:
             early, late = list(collect.collection_segments({"windows": [event]}))
             self.assertEqual(early["end"] - late["start"], timedelta(minutes=90))
             self.assertEqual(late["end"], collect.parse_kst(event["end"]))
+            for when, seg in ((early["start"] - timedelta(minutes=20), "early"), (late["start"] + timedelta(minutes=95), "late")):
+                with self.subTest(label=event["label"], seg=seg):
+                    picked = collect.pick_window(SCHEDULE, when)
+                    self.assertEqual((picked["label"], picked["segment"]), (event["label"], seg))
             self.assertIsNone(collect.pick_window(SCHEDULE, late["end"]))
 
 
