@@ -207,6 +207,40 @@ def cho_layout() -> dict:
     }
 
 
+# DAY6 12/18~20 'The Present' 360도 배치 [가정]: 예매처에 좌석 배치도가 있으나 구역별 판매 수는 공개되지 않음.
+# 2025년 5월·12월 같은 공연장 360도 공연(가운데 원형 무대, 플로어 스탠딩, 무대 뒤 구역까지 전 좌석 판매)의
+# 회당 관객 약 16,000명(스포츠경향·데일리안 2025-05) 보도를 그대로 씀. 객석은 BOX를 뺀 전 구역 만석,
+# 플로어 스탠딩은 16,000명에서 객석을 뺀 나머지. 무대가 한가운데라 플로어 둘레 계단실 6곳을 모두 씀.
+# 스탠딩 구역은 무대(반지름 약 6m)를 둘러싼 네 덩어리로 보고, 면적 비례로 인원을 나눔.
+DAY6_AUDIENCE = 16000
+DAY6_FLOOR_BLOCKS = {  # 블록: (위치(동, 북 m), 크기(동서, 남북 m))
+    "북": ((0.0, 13.0), (36.0, 14.0)), "남": ((0.0, -13.0), (36.0, 14.0)),
+    "동": ((16.0, 0.0), (10.0, 12.0)), "서": ((-16.0, 0.0), (10.0, 12.0)),
+}
+
+
+def day6_layout(seats_rows: list[dict]) -> dict:
+    """DAY6 360도 배치(시나리오 D1218·R1218 공통 부분)."""
+    stands = sum(int(r["좌석수"]) for r in seats_rows if "-BOX-" not in r["구역ID"])
+    floor_n = DAY6_AUDIENCE - stands
+    area = {b: w * h for b, (_, (w, h)) in DAY6_FLOOR_BLOCKS.items()}
+    seats, left = {}, floor_n
+    for i, b in enumerate(DAY6_FLOOR_BLOCKS):
+        seats[b] = left if i == len(area) - 1 else round(floor_n * area[b] / sum(area.values()))
+        left -= seats[b]
+    return {
+        "제외_구역": ["BOX"],
+        "플로어": {b: {"좌석": seats[b], "위치": list(pos), "크기": list(size)} for b, (pos, size) in DAY6_FLOOR_BLOCKS.items()},
+        "관객_수": DAY6_AUDIENCE,
+    }
+
+
+DAY6_LAYOUT_NOTE = (
+    "360도 개방(가운데 원형 무대, 스포츠경향 2026-11-19). 구역별 판매 수 미공개라 같은 공연장 360도 공연의 회당 약 16,000명"
+    "(2025-05 보도)을 가정: BOX를 뺀 객석 전 구역 만석 + 나머지는 플로어 스탠딩(무대를 둘러싼 네 덩어리, 면적 비례). "
+    "무대 뒤가 없어 플로어 둘레 계단실 6곳을 모두 씀. 회차: 12/18 19:00, 12/19 18:00, 12/20 17:00. 플로어 경로는 가정"
+)
+
 CHO_LAYOUT_NOTE = (
     "예매 화면 캡처(2026-11-25)의 좌석 10,951칸과 휠체어석 82석을 모두 판매·입장으로 본 11,033명(만석 가정, 실입장 미확인) = 플로어 A~J 2,116 + "
     "예매 1층 1~15구역 4,154 + 예매 2층 24~43구역 4,681 + 휠체어석 82(공식 좌석 안내도에 있음, 좌석 수는 도면 기준이고 판매 수 미확인). "
@@ -348,6 +382,7 @@ def main() -> None:
     write("id_map.csv", idmap, ["모델ID", "원본ID", "종류", "각도_도", "반지름_m", "붙는_복도", "확인"])
     (OUT_DIR / "layout.json").write_text(json.dumps(layout, ensure_ascii=False, indent=2), encoding="utf-8")
     cho = cho_layout()
+    day6 = day6_layout(zones)
     params = {
         "_설명": "실제 좌석 수(14,151석, 플로어는 공연별 시나리오) + 가정 경로. 가정 A~F는 model/make_real.py 맨 위 설명 참고.",
         "dt_s": 5,
@@ -394,6 +429,18 @@ def main() -> None:
                 **cho,
                 "premove_min": [0, 38],
                 "입력_근거": f"출발 범위는 로이킴 11/21·22 보정값을 그대로 썼다. {CHO_LAYOUT_NOTE}.",
+            },
+            "D1218": {
+                "설명": f"DAY6 12/18~20 배치(가정): {DAY6_LAYOUT_NOTE}",
+                **day6,
+                "공연_프리셋": "DAY6 360도 배치 (12/18~20, 가정)",
+                "입력_근거": f"{DAY6_LAYOUT_NOTE}.",
+            },
+            "R1218": {
+                "설명": "DAY6 배치에 로이킴에서 정한 출발 범위 0~38분을 그대로 적용(다른 공연에도 맞는지 검증용)",
+                **day6,
+                "premove_min": [0, 38],
+                "입력_근거": f"출발 범위는 로이킴 11/21·22 보정값을 그대로 썼다. {DAY6_LAYOUT_NOTE}.",
             },
             "T4": {"설명": "동시 출발 (손계산 비교용)", "동시_출발": True},
         },
